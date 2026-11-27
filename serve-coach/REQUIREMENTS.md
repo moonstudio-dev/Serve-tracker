@@ -40,5 +40,8 @@ Synchronised skeleton (per-video-frame drawing, per-clip measured offset), Norma
 - Which movements and measurements are reliable from each position is **not yet validated**. No screen or document should claim that either position supports a given technique measurement until the next analysis phase tests it.
 - Footage from different tripod positions must not be compared as if directly equivalent (e.g. progress comparisons should only compare like with like). Unknown-position clips should be excluded from position-specific analysis unless the player labels them.
 
-## Out of scope for MVP1
+## Scope change (27 Nov 2026)
+At the product owner's request, the Lovable build (v1.7.2) was published, adding analysis and coaching features that the original MVP1 scope excluded (serve phases, reach and elbow-angle readings, approximate wrist speed, coaching insights, coach Q&A, drills, comparisons, notes, journal, backup, video upload, countdown). Their results are provisional and unvalidated (see KNOWN-LIMITATIONS.md). Phase B of the five-step plan (automatic readiness checks, hybrid recording, tracking labels) is still to be reconciled with these features.
+
+## Out of scope for MVP1 (original)
 Serve detection/counting, segmentation, success/failure, biomechanics scores, AI coaching and comparisons, accounts, cloud storage, subscriptions.

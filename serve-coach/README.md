@@ -20,12 +20,9 @@ serve-coach/
     overlay.js          skeleton drawing, video-to-canvas mapping
     debug.js            hidden debug panel (?debug=1)
     store.js            LocalStorage now; IndexedDB from Stage 3/4
-    tracking-quality.js placeholder: Stage 2
     session.js          placeholder: Stage 3
     recorder.js         placeholder: Stage 4
     features.js         placeholder: Stage 5
-    serve-detector.js   placeholder: Stage 6
-    coach.js            placeholder: later stage
 ```
 
 Pinned libraries (same versions as the original tracker): `@tensorflow/tfjs-core`, `-converter`, `-backend-webgl` **4.11.0**, `@tensorflow-models/pose-detection` **2.1.3**.
@@ -39,7 +36,7 @@ Bottom tabs: **Home · Record · Progress**. The AI coach lives inside Progress.
 | `#home` (default) | Welcome, Start a practice, recent practice, latest insight, link to Progress |
 | `#setup` | 5-step camera setup (shown under the Record tab) |
 | `#record` | Practice screen; sends you to setup until a camera spot is saved |
-| `#progress` | AI coaching insights → Video recordings → Serve comparisons → Practice sessions → Notes |
+| `#progress` | AI coaching insights → Video recordings → Practice sessions → Notes |
 
 Old prototype links still work: `#live` → `#record`, `#coach` and `#log` → `#progress`.
 
@@ -305,3 +302,18 @@ Plan and decisions: project doc *serve-coach-five-step-journey-plan.md* (section
 - **Record:** step bar; redirects to Practice if no practice is open and to Camera setup if this practice's camera setup isn't confirmed. After *End practice*, the main button becomes *Start a new practice* (goes through the journey). Side, tripod position and phone camera can still change between clips; each clip saves the actual values.
 - **Removed:** the old five-step camera wizard, its scripted demo checks, the level-bubble demo, the saved-spot summary and the *Set up camera / Spot saved* header pill.
 - **Offline feasibility page:** `spike/offline.html` (no camera) loads the tracking model and runs it on a test image, logging results online and offline for phone testing.
+
+## Lovable features imported (v1.7.2, 27 Nov 2026)
+
+The app built in Lovable (*Ace.Tennis*, `court-motion-guide`, its `public/serve-coach/`) replaced this folder at the product owner's request. `spike/` and `tools/` were kept. Details of the new features: `FOUNDATION.md`.
+
+- **Added modules:** serve phases and phase comparison (toss / trophy / finish with coach reference diagrams), contact and movement analysis, swing arc, replay metrics and wrist-speed estimate, coaching insights, coach Q&A (fixed advice), Progress coaching and session progress, historical comparison (present but not loaded by any screen), practice notes, journal and journal export (Markdown), JSON practice backup / restore, save video to the phone, upload a video, training drills, a recording countdown (Off / 3 s / 5 s, default 3 s).
+- **Database:** `serve-coach` IndexedDB version 4 (was 1): adds `notes`, `drills`, `analyses`; clip schema 3 (adds serving arm and analysis fields).
+- **Version stamping:** `tools/set-version.py` now versions every module in `js/` automatically and the stylesheets loaded from modules. Stamped 1.7.2 (the Lovable files carried mixed 1.6.2–1.7.1 stamps).
+- **Removed:** unused placeholders `coach.js`, `serve-detector.js`, `tracking-quality.js`.
+
+**Checked before publishing (desktop Chrome, synthetic camera — not phones):**
+- Upgrade: recordings made with v1.5.0 (2 clips, video chunks, pose frames, saved sync offset) are kept after opening v1.7.2 (database upgraded 1 → 4, clips migrated to schema 3), listed in Progress and replay with the skeleton.
+- Lovable's own test suite: 17 files, 113 tests pass (vitest, jsdom).
+- Regression: five-step journey, recording, interruptions, crash recovery, deletion, replay sync, slow motion, mirror, Progress; stress tests (rapid camera switching, camera taken mid-clip, browser never confirming stop, storage full) pass. Tests now switch the countdown off.
+- No API keys and no calls to outside servers other than the existing tracking libraries, model and fonts.

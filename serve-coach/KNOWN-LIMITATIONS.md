@@ -1,6 +1,6 @@
 # Serve Coach MVP1 — known limitations
 
-**Build:** v1.4.1 · Updated 19 Nov 2026
+**Build:** v1.7.2 · Updated 27 Nov 2026
 
 Each item says whether it is **confirmed** (seen in our own tests), **documented** (stated by the browser maker, not yet observed by us), or **potential** (a risk we haven't verified).
 
@@ -33,3 +33,11 @@ Each item says whether it is **confirmed** (seen in our own tests), **documented
 ## Devices
 - Tested on: iPhone (Safari), Android (Chrome, Mali GPU → WASM tracking), desktop Chrome. Other browsers (Firefox, Samsung Internet, iPhone Chrome) are untested.
 - Some Android GPUs (Mali) can't run tracking on the GPU; the app automatically uses the slower WASM mode, which may lower the tracking frame rate.
+
+## Analysis features imported from Lovable (v1.7.2)
+- **Not validated.** Serve phases, overhead-reach detection, elbow angles, coaching insights and drill suggestions use provisional thresholds and 2D camera-plane measurements from MoveNet. They have not been checked against annotated real serves.
+- **Wrist speed in mph** on Replay is an approximate 2D estimate using an assumed 0.50 m torso length. It is not racket or ball speed, and the estimated overhead reach is not verified ball contact. Camera distance, angle and tracking confidence change the reading.
+- **Coach Q&A** answers are fixed, pre-written general advice; they do not use the player's recordings.
+- **Comparisons** across practices only use clips with matching side, tripod position, camera and orientation; this cannot guarantee identical camera placement. Clips with Unknown tripod position are excluded.
+- **Countdown** defaults to 3 seconds (Off / 3 / 5). The 10-second countdown proposed in the five-step plan was not adopted in this version.
+- **Backup** JSON holds practice data (up to 32 MB) but not videos; videos are saved separately.

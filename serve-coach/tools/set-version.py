@@ -8,10 +8,10 @@ Usage:  python3 tools/set-version.py 1.1.3
 """
 import pathlib, re, sys
 
-MODULES = ['app', 'camera', 'pose', 'overlay', 'debug', 'store', 'preview', 'record', 'tracking-quality', 'session',
-           'serve-detector', 'features', 'recorder', 'coach', 'replay', 'library', 'practice', 'labels']
 version = sys.argv[1]
 page = pathlib.Path(__file__).resolve().parent.parent / 'index.html'
+# Every module in js/ gets a versioned URL (new modules are picked up automatically).
+MODULES = sorted(p.stem for p in (page.parent / 'js').glob('*.js'))
 html = page.read_text(encoding='utf-8')
 entries = ',\n'.join(f'  "./js/{m}.js": "./js/{m}.js?v={version}"' for m in MODULES)
 block = (f'<!-- version:start -->\n<script type="importmap">\n{{"imports": {{\n{entries}\n}}}}\n</script>\n'
@@ -22,6 +22,13 @@ if n == 0:
 assert n == 1, 'version block not found'
 html = re.sub(r'<html lang="en"[^>]*>', f'<html lang="en" data-version="{version}">', html, count=1)
 page.write_text(html, encoding='utf-8')
+
+# Stylesheets loaded from modules: give them the same version so phones don't mix old CSS.
+for js in (page.parent / 'js').glob('*.js'):
+    src = js.read_text(encoding='utf-8')
+    new = re.sub(r'(["\'])\.\./([a-z0-9-]+)\.css(\?v=[0-9.]+)?(["\'])', lambda m: f'{m.group(1)}../{m.group(2)}.css?v={version}{m.group(4)}', src)
+    if new != src:
+        js.write_text(new, encoding='utf-8')
 
 # Spike test page (WP0): same versioned module URLs, relative to spike/.
 spike = page.parent / 'spike' / 'index.html'

@@ -1,0 +1,29 @@
+/* Keep replay controls and analysis within narrow phone widths. */
+.rp-screen { min-width: 0; }
+.rp-screen > *, .rp-screen .block > * { min-width: 0; }
+.rp-screen .rp-info { grid-template-columns: auto minmax(0, 1fr); }
+.rp-screen .rp-info dd { overflow-wrap: anywhere; }
+.rp-screen [aria-labelledby="rpSpeedHeading"] .rp-info { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.rp-screen [aria-labelledby="rpSpeedHeading"] .rec-label { color: var(--court-line); }
+@media (max-width: 400px) {
+  .rp-screen .rec-controls { grid-template-columns: minmax(0, 1fr); }
+  .rp-screen .rp-bar { grid-template-columns: auto minmax(0, 1fr); }
+  .rp-screen .rp-time { grid-column: 1 / -1; text-align: right; }
+}
+.rp-measurements {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline: 0.5rem;
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  background: #0b1426;
+  color: #d8f23a;
+  border-radius: 0.5rem;
+  pointer-events: none;
+}
+.rp-jumps { display: flex; flex-wrap: wrap; gap: .5rem; }
+.rp-jumps .btn { flex: 1 1 9rem; min-height: 44px; }
+.rp-wrist-reading { margin: .75rem 0 1rem; }
+.rp-wrist-heading { font-family: var(--body); font-size: 1rem; color: var(--court-line); }
+.rp-wrist-reading #rpWrist { margin: .25rem 0; font-size: 1.75rem; font-weight: 700; line-height: 1.2; color: var(--ball); overflow-wrap: anywhere; }
+.rp-wrist-reading .rec-label { margin: .25rem 0; }

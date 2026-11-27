@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-version="1.5.0">
+<html lang="en" data-version="1.7.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Serve Coach</title>
+<title>Ace.Tennis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Big+Shoulders+Display:wght@700;900&display=swap" rel="stylesheet">
@@ -243,6 +243,16 @@ svg{display:block}
 .answer{background:var(--court);color:#fff;border-radius:var(--r-lg) var(--r-lg) var(--r-lg) 6px;padding:14px 16px;display:grid;gap:6px}
 .answer small{opacity:.75;font-size:.8125rem}
 .note-form{display:flex;gap:8px}
+.note-editor{display:grid;gap:8px}
+.note-editor label{font-weight:700;font-size:.9375rem}
+.note-editor select{width:100%;font:inherit;color:var(--ink)}
+.note-form input{width:100%}
+.note-form .btn{flex-shrink:0;padding-inline:16px}
+.note-actions{display:flex;gap:8px;justify-content:flex-end}
+.note-action{width:44px;min-height:44px;padding:0}
+.note-meta{font-size:.8125rem;color:var(--muted)}
+.note-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-block:8px}
+@media(max-width:380px){.note-form{flex-wrap:wrap}.note-form input{flex-basis:100%}}
 .input{flex:1;min-width:0;min-height:52px;padding:0 16px;border-radius:var(--r-pill);border:1.5px solid var(--rule);background:var(--surface)}
 .input::placeholder{color:var(--muted)}
 .notes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -260,7 +270,9 @@ svg{display:block}
 
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 
-/* ---------- Serve Coach additions (Stage 0) ---------- */
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.app-ver{font-size:.75rem;font-weight:700;opacity:.7;border:1.5px solid currentColor;border-radius:999px;padding:2px 8px;letter-spacing:.03em}
+/* ---------- Ace.Tennis additions (Stage 0) ---------- */
 .card{background:var(--surface);border:1.5px solid var(--rule);border-radius:var(--r-lg);padding:16px;display:grid;gap:10px}
 .card .sec-h{font-size:1.5rem}
 .sub-h{font-size:1.75rem}
@@ -274,6 +286,19 @@ svg{display:block}
 .rec-badge{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#E5484D;color:#fff;font-weight:700;font-size:.8125rem;padding:4px 10px;border-radius:999px;z-index:3;letter-spacing:.02em}
 .rec-badge::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:6px;vertical-align:1px;animation:recblink 1s steps(2) infinite}
 @keyframes recblink{50%{opacity:.2}}
+.rec-go{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.rec-go .btn{min-height:56px}
+.rec-timer .seg{min-width:168px}
+.rec-timer .seg button{min-height:48px;padding:0 10px}
+.home-go{display:grid;gap:10px}
+.home-go .btn svg{vertical-align:-4px;margin-right:6px}
+.rec-count{position:absolute;inset:0;z-index:3;display:grid;place-content:center;justify-items:center;gap:6px;background:rgba(11,20,38,.55);border-radius:inherit;color:#fff;cursor:pointer}
+.rec-count span{font-family:var(--display);font-weight:900;font-size:6rem;line-height:1;color:var(--ball);text-shadow:0 4px 18px rgba(0,0,0,.5);animation:recPop .9s ease-out both}
+.rec-count span.go{font-size:3.6rem}
+.rec-count small{font-weight:700;font-size:.85rem;opacity:.85}
+@keyframes recPop{0%{transform:scale(1.6);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.92);opacity:.9}}
+@media (prefers-reduced-motion:reduce){.rec-count span{animation:none}}
+@media (max-width:380px){.rec-go{grid-template-columns:1fr}.rec-timer .seg{min-width:0}}
 .rec-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rec-screen .rec-controls>div:nth-child(3){grid-column:1/-1}
 .rec-label{display:block;font-size:.8125rem;font-weight:700;opacity:.85;margin-bottom:6px}
@@ -287,6 +312,10 @@ svg{display:block}
 .rec-msg[data-kind=ok]{color:#9FF0C0}
 .rec-h{font-size:1.25rem;margin:4px 0 6px}
 .rec-empty{margin:0;opacity:.8;font-size:.9rem}
+.lib-save{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;padding:8px 12px;border-radius:var(--r-md);background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--rule)}
+.lib-save-btn{min-height:40px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--ball);color:var(--ball-ink);font-weight:700;cursor:pointer}
+.lib-save-btn:disabled{opacity:.55;cursor:default}
+.lib-save-msg{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
 .clip-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .clip-list li{background:rgba(255,255,255,.08);border-radius:14px;padding:10px 12px;display:grid;gap:8px}
 .clip-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
@@ -365,6 +394,9 @@ svg{display:block}
 .rp-tog{min-height:44px;border-radius:999px;border:0;font-weight:700;background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3);cursor:pointer}
 .rp-tog[aria-pressed="true"]{background:var(--ball);color:#0B1426;box-shadow:none}
 .rp-tog:disabled,.rp-screen button:disabled,.rp-screen input:disabled{opacity:.45}
+.rp-save{min-height:56px;font-size:1.125rem;width:auto;min-width:min(72%,260px);padding-inline:32px;justify-self:center;align-self:center;margin-inline:auto}
+.rp-save[aria-busy="true"]{opacity:.7}
+#rpSaveMsg:empty{display:none}
 .rp-info{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:.9rem;background:rgba(255,255,255,.08);border-radius:14px;padding:12px}
 .rp-info dt{opacity:.75}.rp-info dd{margin:0;font-weight:600}
 
@@ -395,42 +427,64 @@ svg{display:block}
 <!-- version:start -->
 <script type="importmap">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=1.5.0",
-  "./js/camera.js": "./js/camera.js?v=1.5.0",
-  "./js/pose.js": "./js/pose.js?v=1.5.0",
-  "./js/overlay.js": "./js/overlay.js?v=1.5.0",
-  "./js/debug.js": "./js/debug.js?v=1.5.0",
-  "./js/store.js": "./js/store.js?v=1.5.0",
-  "./js/preview.js": "./js/preview.js?v=1.5.0",
-  "./js/record.js": "./js/record.js?v=1.5.0",
-  "./js/tracking-quality.js": "./js/tracking-quality.js?v=1.5.0",
-  "./js/session.js": "./js/session.js?v=1.5.0",
-  "./js/serve-detector.js": "./js/serve-detector.js?v=1.5.0",
-  "./js/features.js": "./js/features.js?v=1.5.0",
-  "./js/recorder.js": "./js/recorder.js?v=1.5.0",
-  "./js/coach.js": "./js/coach.js?v=1.5.0",
-  "./js/replay.js": "./js/replay.js?v=1.5.0",
-  "./js/library.js": "./js/library.js?v=1.5.0",
-  "./js/practice.js": "./js/practice.js?v=1.5.0",
-  "./js/labels.js": "./js/labels.js?v=1.5.0"
+  "./js/app.js": "./js/app.js?v=1.7.2",
+  "./js/backup-controls.js": "./js/backup-controls.js?v=1.7.2",
+  "./js/camera.js": "./js/camera.js?v=1.7.2",
+  "./js/coach-qa.js": "./js/coach-qa.js?v=1.7.2",
+  "./js/coaching-insights.js": "./js/coaching-insights.js?v=1.7.2",
+  "./js/contact-analysis.js": "./js/contact-analysis.js?v=1.7.2",
+  "./js/debug.js": "./js/debug.js?v=1.7.2",
+  "./js/features.js": "./js/features.js?v=1.7.2",
+  "./js/historical-comparison.js": "./js/historical-comparison.js?v=1.7.2",
+  "./js/journal.js": "./js/journal.js?v=1.7.2",
+  "./js/journal-export.js": "./js/journal-export.js?v=1.7.2",
+  "./js/labels.js": "./js/labels.js?v=1.7.2",
+  "./js/library.js": "./js/library.js?v=1.7.2",
+  "./js/movement-analysis.js": "./js/movement-analysis.js?v=1.7.2",
+  "./js/notes.js": "./js/notes.js?v=1.7.2",
+  "./js/overlay.js": "./js/overlay.js?v=1.7.2",
+  "./js/phase-comparison.js": "./js/phase-comparison.js?v=1.7.2",
+  "./js/phase-reference.js": "./js/phase-reference.js?v=1.7.2",
+  "./js/pose.js": "./js/pose.js?v=1.7.2",
+  "./js/pose-timeline.js": "./js/pose-timeline.js?v=1.7.2",
+  "./js/practice.js": "./js/practice.js?v=1.7.2",
+  "./js/practice-backup.js": "./js/practice-backup.js?v=1.7.2",
+  "./js/practice-data.js": "./js/practice-data.js?v=1.7.2",
+  "./js/preview.js": "./js/preview.js?v=1.7.2",
+  "./js/progress-coaching.js": "./js/progress-coaching.js?v=1.7.2",
+  "./js/record.js": "./js/record.js?v=1.7.2",
+  "./js/recorder.js": "./js/recorder.js?v=1.7.2",
+  "./js/replay.js": "./js/replay.js?v=1.7.2",
+  "./js/replay-metrics.js": "./js/replay-metrics.js?v=1.7.2",
+  "./js/save-video.js": "./js/save-video.js?v=1.7.2",
+  "./js/serve-phases.js": "./js/serve-phases.js?v=1.7.2",
+  "./js/session.js": "./js/session.js?v=1.7.2",
+  "./js/session-progress.js": "./js/session-progress.js?v=1.7.2",
+  "./js/store.js": "./js/store.js?v=1.7.2",
+  "./js/swing-arc.js": "./js/swing-arc.js?v=1.7.2",
+  "./js/training.js": "./js/training.js?v=1.7.2",
+  "./js/upload-media.js": "./js/upload-media.js?v=1.7.2"
 }}
 </script>
-<script type="module" src="js/app.js?v=1.5.0"></script>
+<script type="module" src="js/app.js?v=1.7.2"></script>
 <!-- version:end -->
 </head>
 <body>
 <header class="bar"><div class="wrap">
-  <a class="mark" href="#home" aria-label="Serve Coach home">
+  <a class="mark" href="#home" aria-label="Ace.Tennis home">
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#D8F23A" stroke="#1B2A05" stroke-width="1.5"/><path d="M4.5 5.5c4 3 4 12 0 15M21.5 5.5c-4 3-4 12 0 15" fill="none" stroke="#fff" stroke-width="2"/></svg>
-    Serve Coach</a>
+    Ace.Tennis</a>
+  <span class="app-ver" title="App version">v1.1.18</span>
 </div></header>
 
 <main class="wrap">
 
 <!-- ================= HOME ================= -->
 <section class="screen" id="home" aria-labelledby="homeH" hidden>
-  <div class="step-h"><span class="n">Serve Coach</span><h1 id="homeH" style="font-size:2.6rem">Ready to serve?</h1><p>Set up your phone, practise your serve, and see what your footage shows.</p></div>
-  <a class="btn btn-ball btn-block" href="#practice">Start a practice</a>
+  <div class="step-h"><span class="n">Ace.Tennis</span><h1 id="homeH" style="font-size:2.6rem">Ready to serve?</h1><p>Set up your phone, practise your serve, and see what your footage shows.</p></div>
+  <div class="home-go">
+    <a class="btn btn-ball btn-block" href="#practice">Start a practice</a>
+  </div>
   <ol class="journey-list" aria-label="How a practice works">
     <li><b>1</b> Start</li><li><b>2</b> Practice: choose your sides</li><li><b>3</b> Camera setup: tripod and phone camera</li><li><b>4</b> Readiness: check the picture</li><li><b>5</b> Record your serves</li>
   </ol>
@@ -585,6 +639,7 @@ svg{display:block}
       <video id="recVideo" autoplay playsinline muted></video>
       <canvas id="recCanvas"></canvas>
       <span class="rec-badge" id="recBadge" hidden>REC 0:00</span>
+      <div class="rec-count" id="recCount" aria-live="assertive" hidden><span id="recCountN">3</span><small>Tap to cancel</small></div>
     </div>
     <div class="cam-msg"><p class="cam-status" id="recStatus" role="status" hidden></p><button class="btn btn-quiet" type="button" id="recRetry" hidden>Try again</button></div>
     <div class="rec-controls">
@@ -595,7 +650,11 @@ svg{display:block}
       <div><span class="rec-label" id="recCamL">Phone camera</span>
         <div class="seg" role="group" aria-labelledby="recCamL"><button type="button" data-reccam="environment" aria-pressed="true">Rear</button><button type="button" data-reccam="user" aria-pressed="false">Front</button></div></div>
     </div>
-    <button class="btn btn-ball btn-block" type="button" id="recBtn" disabled>Start recording</button>
+    <div class="rec-go">
+      <button class="btn btn-ball btn-block" type="button" id="recBtn" disabled>Start recording</button>
+      <div class="rec-timer"><span class="rec-label" id="recTimerL">Timer</span>
+        <div class="seg" role="group" aria-labelledby="recTimerL"><button type="button" data-rectimer="0" aria-pressed="false">Off</button><button type="button" data-rectimer="3" aria-pressed="true">3s</button><button type="button" data-rectimer="5" aria-pressed="false">5s</button></div></div>
+    </div>
     <p class="rec-msg" id="recMsg" aria-live="polite" hidden></p>
     <div class="rec-clips">
       <h2 class="rec-h">This practice</h2>
@@ -627,11 +686,13 @@ svg{display:block}
       <button class="btn btn-quiet" type="button" data-rpstep="0.1" aria-label="Forward a little" disabled>0.1 s ›</button>
     </div>
     <div class="rec-controls">
-      <div><span class="rec-label" id="rpSpeedL">Slow motion</span>
-        <div class="seg" role="group" aria-labelledby="rpSpeedL"><button type="button" data-rprate="1" aria-pressed="true" disabled>Normal</button><button type="button" data-rprate="0.5" aria-pressed="false" disabled aria-label="Half speed">½</button><button type="button" data-rprate="0.25" aria-pressed="false" disabled aria-label="Quarter speed">¼</button></div></div>
+      <div><span class="rec-label" id="rpSpeedL">Speed</span>
+        <div class="seg" role="group" aria-labelledby="rpSpeedL"><button type="button" data-rprate="0.25" aria-pressed="false" disabled aria-label="Quarter speed">0.25x</button><button type="button" data-rprate="0.5" aria-pressed="false" disabled aria-label="Half speed">0.5x</button><button type="button" data-rprate="1" aria-pressed="true" disabled aria-label="Normal speed">1x</button></div></div>
       <div><span class="rec-label">View</span>
         <div class="rp-toggles"><button class="rp-tog" type="button" id="rpSkel" aria-pressed="true" disabled>Skeleton</button><button class="rp-tog" type="button" id="rpMirror" aria-pressed="false" disabled>Mirror</button></div></div>
     </div>
+    <button class="btn btn-ball btn-block rp-save" type="button" id="rpSave" disabled><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="rpSaveL">Save video</span></button>
+    <p class="rec-msg" id="rpSaveMsg" aria-live="polite"></p>
     <dl class="rp-info" id="rpInfo"></dl>
     <button class="btn btn-danger btn-block" type="button" id="rpDelete" disabled>Delete clip</button>
   </div>
@@ -644,83 +705,28 @@ svg{display:block}
   <div class="block" aria-labelledby="videosH">
     <h2 class="sec-h" id="videosH">Video recordings</h2>
     <ul class="lib-list" id="libList"></ul>
-    <p class="empty" id="libEmpty">No recordings yet. Go to Record, start a practice and save a clip; it appears here.</p>
-    <p class="lib-storage" id="libStorage"></p>
-    <p class="lib-tip" id="libTip" hidden><b>On iPhone, recordings aren’t guaranteed to be kept.</b> Safari didn’t give this site protected storage, so it may clear saved videos, for example if the phone runs short of space or you don’t use the site for a while. Opening Serve Coach from the Home Screen (Share › Add to Home Screen) may lower this risk; recordings already saved in Safari might not appear there.</p>
-  </div>
-
-  <p class="notice"><b>Example content</b>The coaching, comparisons and sessions below are illustrations, not your data. They arrive in a later version.</p>
-
-  <!-- 1. AI coaching insights -->
-  <div class="block" id="coach" aria-labelledby="coachSecH">
-    <h2 class="sec-h" id="coachSecH">AI coaching insights</h2>
-    <p class="kicker">Example session. 10 serves.</p>
-    <div class="skel" id="coachLoading" hidden aria-label="Your coach is reading the session"><span></span><span></span><span></span></div>
-    <div class="block" id="coachBody">
-      <p class="praise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Your toss didn’t drift once. That’s three weeks of work paying off.</p>
-      <h3 class="fix-h"><span class="hl">Keep your front knee over your ankle</span></h3>
-      <p class="fix-p">On second serves your knee slid forward instead of bending down. <b>That pushes your weight forward early, so the ball goes long.</b></p>
-      <ul class="chips" aria-label="Today in short">
-        <li class="chip good">Toss: solid</li>
-        <li class="chip watch">Shoulders: watch</li>
-        <li class="chip fix">Front knee: fix</li>
-      </ul>
-      <div class="row"><button class="btn btn-quiet" type="button" id="hearBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>Hear it</button></div>
-
-      <div class="compare">
-        <h3>You and your coach</h3>
-        <div class="seg" role="group" aria-label="Serve phase">
-          <button type="button" data-phase="toss" aria-pressed="false">Toss</button>
-          <button type="button" data-phase="trophy" aria-pressed="true">Trophy</button>
-          <button type="button" data-phase="follow" aria-pressed="false">Finish</button>
-        </div>
-        <div class="frame"><img id="phaseImg" src="assets/phase-trophy.svg" alt="Placeholder for the trophy position: your frame and the coach reference will appear here" width="604" height="420"></div>
-        <p class="caption" id="phaseCap"><b>This is where your fix lives.</b> Coach bends the knees over the feet, then drives up.</p>
-      </div>
-
-      <article class="drill" aria-labelledby="drillH">
-        <svg class="ballmark" viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="52" fill="#D8F23A"/><path d="M14 18c22 18 22 50 0 68M90 18c-22 18-22 50 0 68" fill="none" stroke="#fff" stroke-width="5"/></svg>
-        <div class="drill-top"><div><span class="lbl">Your drill</span><h3 id="drillH" style="font-size:2.1rem">Knee bend pause</h3></div></div>
-        <p class="dose">2 × 8</p>
-        <p>At the bend, pause for one second with your front knee over your ankle, not past it. Then serve.</p>
-        <button class="btn btn-ball" type="button" id="doneBtn">Mark done</button>
-      </article>
+    <div id="libEmpty">
+      <p class="empty">Your clips will appear here after you record a serve.</p>
+      <a class="btn btn-ball" href="#practice">Record a serve</a>
     </div>
-
-    <div class="ask">
-      <h3 class="sub-h">Ask your coach</h3>
-      <div class="qs" id="qs"></div>
-      <div class="answer" id="answer" hidden aria-live="polite"><p id="answerTxt"></p><small>Example answer. Your live coach answers here when connected.</small></div>
-    </div>
+    <p class="lib-storage" id="libStorage" role="status"></p>
+    <p class="lib-tip" id="libTip" hidden><b>On iPhone, recordings aren’t guaranteed to be kept.</b> Safari didn’t give this site protected storage, so it may clear saved videos, for example if the phone runs short of space or you don’t use the site for a while. Opening Ace.Tennis from the Home Screen (Share › Add to Home Screen) may lower this risk; recordings already saved in Safari might not appear there.</p>
   </div>
 
+  <div class="block" id="coach"></div>
 
-  <!-- 3. Serve comparisons -->
-  <div class="block" aria-labelledby="cmpH">
-    <h2 class="sec-h" id="cmpH">Serve comparisons</h2>
-    <div class="seg" role="group" aria-label="Compare your latest session with">
-      <button type="button" data-cmp="last" aria-pressed="true">Last session</button>
-      <button type="button" data-cmp="first" aria-pressed="false">First session</button>
-    </div>
-    <dl class="verdict">
-      <div><dt>Better</dt><dd id="vBetter">Your toss stayed put on every serve</dd></div>
-      <div><dt>Same</dt><dd id="vSame">Shoulder turn still fades near the end</dd></div>
-      <div><dt>Next</dt><dd id="vNext">Front knee over your ankle</dd></div>
-    </dl>
-  </div>
-
-  <!-- 4. Practice sessions -->
-  <div class="block" aria-labelledby="sessH">
-    <h2 class="sec-h" id="sessH">Practice sessions</h2>
-    <div class="legend"><span><i style="background:var(--grass)"></i>In</span><span><i style="box-shadow:inset 0 0 0 2.5px var(--muted)"></i>Out</span><span><i style="width:7px;height:7px;background:var(--warn)"></i>Flagged</span></div>
-    <ul class="sessions" id="sessions"></ul>
-  </div>
 
   <div class="block" aria-labelledby="notesH">
     <h2 class="sec-h" id="notesH">My notes</h2>
-    <form class="note-form" id="noteForm"><label class="vh" for="noteIn">What did you try today?</label><input class="input" id="noteIn" placeholder="What did you try today?" maxlength="120" autocomplete="off"><button class="btn btn-court" type="submit">Save</button></form>
+    <form class="note-editor" id="noteForm">
+      <label for="noteSession">Practice session</label>
+      <select class="input" id="noteSession"><option value="">Loading sessions…</option></select>
+      <div class="note-form"><label class="vh" for="noteIn">What did you try today?</label><input class="input" id="noteIn" placeholder="What did you try today?" autocomplete="off"><button class="btn btn-court" id="noteSave" type="submit" disabled>Save</button></div>
+      <button class="btn btn-quiet" id="noteCancel" type="button" hidden>Cancel edit</button>
+    </form>
+    <p class="empty" id="noteStatus" role="status" aria-live="polite"></p>
     <ul class="notes" id="notes"></ul>
-    <p class="empty" id="notesEmpty">No notes yet. Jot down what you tried, and your coach will take it into account.</p>
+    <p class="empty" id="notesEmpty">No notes yet.</p>
   </div>
 </section>
 </main>
