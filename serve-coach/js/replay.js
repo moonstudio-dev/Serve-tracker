@@ -55,7 +55,7 @@ export function defaultOffsetMs() {
 export function initReplay({ onDeleted } = {}) {
   const styles = document.createElement("link");
   styles.rel = "stylesheet";
-  styles.href = new URL("../replay-analysis.css?v=1.7.5", import.meta.url).href;
+  styles.href = new URL("../replay-analysis.css?v=1.7.6", import.meta.url).href;
   document.head.appendChild(styles);
   const video = $("rpVideo");
   const overlay = new SkeletonOverlay($("rpCanvas"), video);

@@ -7,15 +7,21 @@ resume banners count only kept clips (#23).
 v1.7.5 (#27/#29): full-screen Record. The tracking status is a pill (#recPill, text in
 #recPillText) with separate details (#recPillInfo) and Try again (#recPillRetry) buttons; the
 record button is an icon-only shutter whose name is the hidden #recBtnL text; clips list moved
-into the "This practice" sheet (#recSheet, same #recClips list)."""
-import subprocess, sys, time, json
+into the "This practice" sheet (#recSheet, same #recClips list).
+v1.7.6: fourth pill state "Not tracking you" (tracking runs, nobody in the picture). Checked
+with stand-in tracking libraries (section 15). The test server now uses a free port, so an old
+server left on 8765 can't serve stale files to it."""
+import subprocess, sys, time, json, socket, pathlib
 from playwright.sync_api import sync_playwright
 
 ROOT = sys.argv[1]
-srv = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "-d", ROOT],
+with socket.socket() as _s:
+    _s.bind(("127.0.0.1", 0)); PORT = _s.getsockname()[1]
+srv = subprocess.Popen([sys.executable, "-m", "http.server", str(PORT), "--bind", "127.0.0.1", "-d", ROOT],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1)
-URL = "http://localhost:8765/serve-coach/"
+assert srv.poll() is None, "test server could not start"
+URL = f"http://127.0.0.1:{PORT}/serve-coach/"
 results, errors = [], []
 def check(name, ok, detail=""):
     results.append((name, bool(ok), detail)); print(("PASS " if ok else "FAIL ") + name, detail)
@@ -59,8 +65,9 @@ try:
         badge = page.text_content(".app-ver"); ver = page.get_attribute("html", "data-version")
         check("badge matches build", badge == "v" + ver, f"{badge} / {ver}")
         src_html = open(ROOT + "/serve-coach/index.html", encoding="utf-8").read()
-        check("v1.7.5: version is 1.7.5 (badge, build, module URLs)", ver == "1.7.5" and badge == "v1.7.5"
-              and "?v=1.7.5" in src_html and "1.7.4" not in src_html, f"{badge} / {ver}")
+        check("v1.7.6: version is 1.7.6 (badge, build, module URLs), served from this checkout",
+              ver == "1.7.6" and badge == "v1.7.6" and "?v=1.7.6" in src_html and "?v=1.7.5" not in src_html
+              and f'data-version="{ver}"' in src_html, f"{badge} / {ver}")
 
         # Set up a practice with camera setup confirmed, then open Record
         page.evaluate("""async () => {
@@ -344,6 +351,82 @@ try:
         q.click("#safetyOk"); q.wait_for_timeout(1000)
         check("#26 storage blocked: card shows and 'OK, got it' hides it", shown and not q.is_visible("#safety"))
         ctx2.close()
+
+        # 15. v1.7.6 "Not tracking you": stand-in tracking libraries (the CDN is not reachable
+        #     here). window.__nobody makes every frame empty (MoveNet returns no pose below its
+        #     score cut-off); window.__stall stops frames from being processed at all.
+        TF = "window.tf={setBackend:async()=>true,ready:async()=>{},env:()=>({getBool:()=>true}),getBackend:()=>'webgl'};"
+        PD = """window.poseDetection={SupportedModels:{MoveNet:'m'},movenet:{modelType:{SINGLEPOSE_LIGHTNING:'l'}},
+          createDetector: async () => ({reset(){}, estimatePoses: async (v) => {
+            if (window.__stall) return new Promise(()=>{}); await new Promise(r=>setTimeout(r,30));
+            if (window.__nobody) return [];
+            return [{score:.9, keypoints: Array.from({length:17},(_,i)=>({x:v.videoWidth/2+i,y:20+i*20,score:.9}))}] }})};"""
+        def cdn(route):
+            u = route.request.url
+            route.fulfill(status=200, content_type="application/javascript",
+                          body=TF if "tf-core" in u else PD if "pose-detection" in u else "")
+        ctx3 = b.new_context(viewport={"width": 390, "height": 844}, permissions=["camera"])
+        ctx3.route("**/fonts.*/**", lambda r: r.abort())
+        ctx3.route("**/cdn.jsdelivr.net/**", cdn)
+        ctx3.add_init_script("""localStorage.setItem('sc-safety', '{"okAt":"x"}');
+            // Count every text change of the pill (what the live region would announce).
+            window.__said = []; addEventListener('DOMContentLoaded', () => {
+              const t = document.getElementById('recPillText');
+              new MutationObserver(() => window.__said.push(t.textContent)).observe(t, {childList: true, characterData: true, subtree: true}); });""")
+        t = ctx3.new_page(); t.on("pageerror", lambda e: errors.append("tracking: " + str(e)))
+        t.goto(URL); t.wait_for_timeout(1000)
+        t.evaluate("""async () => { const s = await import('./js/store.js');
+            const ses = await s.createSession(null, {cameraSetup: null});
+            await s.updateSession(ses.id, {cameraSetup: {facing:'environment', position:'behind', confirmedAt:new Date().toISOString()}});
+            s.prefs.set(s.KEYS.cfg, {side:'deuce', position:'behind'}); localStorage.setItem('sc-rec-timer','0'); }""")
+        t.goto(URL + "#record"); t.reload()
+        PILL = """() => { const p = document.getElementById('recPill'), ic = s => getComputedStyle(p.querySelector(s)).display !== 'none';
+            return {s: p.dataset.s, text: document.getElementById('recPillText').textContent, mini: p.classList.contains('mini'),
+                    retry: !document.getElementById('recPillRetry').hidden, iNone: ic('.i-none'), iOff: ic('.i-off'),
+                    bg: getComputedStyle(p.querySelector('.pill-ic')).backgroundColor, said: window.__said.slice()} }"""
+        for _ in range(40):
+            t.wait_for_timeout(250)
+            if t.evaluate(PILL)["s"] == "on": break
+        r = t.evaluate(PILL)
+        check("v1.7.6 person in the picture: 'Tracking you', no Try again", r["s"] == "on"
+              and r["text"] == "Tracking you" and not r["retry"], json.dumps(r))
+        t.wait_for_timeout(3300)
+        check("v1.7.6 'Tracking you' still shrinks to its icon after 3 s", t.evaluate(PILL)["mini"])
+        n0 = len(t.evaluate(PILL)["said"])
+        t.evaluate("() => { window.__nobody = true }"); t.wait_for_timeout(500)
+        r1 = t.evaluate(PILL)
+        t.wait_for_timeout(1000); r2 = t.evaluate(PILL)
+        check("v1.7.6 nobody for 0.5 s keeps 'Tracking you' (1 s debounce)", r1["s"] == "on", json.dumps(r1))
+        check("v1.7.6 nobody for over 1 s: 'Not tracking you', full size, no Try again", r2["s"] == "none"
+              and r2["text"] == "Not tracking you" and not r2["mini"] and not r2["retry"], json.dumps(r2))
+        check("v1.7.6 'Not tracking you' has its own icon (not the Tracking off one)", r2["iNone"] and not r2["iOff"], json.dumps(r2))
+        rgb = [int(x) for x in r2["bg"][r2["bg"].index("(")+1:-1].split(",")[:3]]
+        lum = lambda c: [x/12.92 if x <= .03928 else ((x+.055)/1.055)**2.4 for x in [v/255 for v in c]]
+        Lb = sum(w*v for w, v in zip((.2126,.7152,.0722), lum(rgb)))
+        check("v1.7.6 'Not tracking you' icon vs white >= 4.5:1", 1.05/(Lb+.05) >= 4.5, f"{r2['bg']} {1.05/(Lb+.05):.2f}")
+        t.wait_for_timeout(6500); r3 = t.evaluate(PILL)
+        check("v1.7.6 empty picture for 8 s is not 'Tracking off' (frames still processed)", r3["s"] == "none", json.dumps(r3))
+        check("v1.7.6 live region: one change for 'Not tracking you', said once", r3["said"][n0:] == ["Not tracking you"],
+              json.dumps(r3["said"]))
+        t.click("#recPillInfo"); t.wait_for_timeout(300)
+        txt = t.text_content("#recInfoText") or ""
+        check("v1.7.6 details sheet: plain words, no Try again", t.text_content("#recInfoH") == "Not tracking you"
+              and "can’t see you" in txt and "head to feet" in txt and not t.is_visible("#recInfoRetry"), repr(txt))
+        t.click("#recInfoClose"); t.wait_for_timeout(200)
+        # Flicker: the person drops out for 0.4 s at a time; the pill must not change.
+        t.evaluate("() => { window.__nobody = false }"); t.wait_for_timeout(1600)
+        n1 = len(t.evaluate(PILL)["said"])
+        t.evaluate("""() => { window.__flick = setInterval(() => { window.__nobody = true;
+            setTimeout(() => { window.__nobody = false }, 400) }, 1000) }""")
+        t.wait_for_timeout(4000); t.evaluate("() => { clearInterval(window.__flick); window.__nobody = false }")
+        r4 = t.evaluate(PILL)
+        check("v1.7.6 person back: 'Tracking you'; short drop-outs (< 1 s) don't change the pill",
+              r4["s"] == "on" and len(r4["said"]) == n1, json.dumps(r4))
+        t.evaluate("() => { window.__stall = true }"); t.wait_for_timeout(8000)
+        r5 = t.evaluate(PILL)
+        check("v1.7.6 tracking stalled (no frames for 6 s): 'Tracking off' with Try again", r5["s"] == "off"
+              and r5["text"] == "Tracking off" and r5["retry"] and r5["iOff"] and not r5["iNone"], json.dumps(r5))
+        ctx3.close()
 
         check("no page errors", not errors, json.dumps(errors[:5]))
         b.close()

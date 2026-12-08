@@ -11,6 +11,14 @@
  * When it is given, the tracking messages are left to the caller (Record shows a status pill)
  * and the status element only shows camera messages. Loading gives up after
  * TRACKING_TIMEOUT_MS so the screen never says "Loading" forever.
+ *
+ * v1.7.6: a fourth state, "none": tracking runs (frames are processed) but nobody is in the
+ * picture. Same person signal as v1.7.4's "Not tracking you": a person is there when at least
+ * PERSON_MIN_KEYPOINTS body points score PERSON_MIN_SCORE or more. After loading, the state
+ * stays "loading" until the first processed frame decides "on" or "none"; later switches need
+ * the new answer to hold for PERSON_HOLD_MS (no flicker). lastFrameAt is the time of the last
+ * processed frame, with or without a person: the caller's "tracking stopped" rule uses it, so
+ * an empty picture never counts as tracking stopping.
  */
 
 import { startCamera, stopCamera, isCameraActive, isMobileDevice } from "./camera.js";
@@ -18,6 +26,16 @@ import { loadMoveNet, startPoseLoop, stopPoseLoop, getPoseInfo } from "./pose.js
 import { SkeletonOverlay } from "./overlay.js";
 
 export const TRACKING_TIMEOUT_MS = 15000;
+export const PERSON_MIN_KEYPOINTS = 5;
+export const PERSON_MIN_SCORE = 0.3;
+export const PERSON_HOLD_MS = 1000;
+
+/** True when the pose shows a person (v1.7.4 signal: 5+ body points with score >= 0.3). */
+export function personIn(poses) {
+  const p = poses && poses[0];
+  if (!p || !p.keypoints) return false;
+  return p.keypoints.filter((k) => k.score >= PERSON_MIN_SCORE).length >= PERSON_MIN_KEYPOINTS;
+}
 
 export class Preview {
   /**
@@ -33,6 +51,10 @@ export class Preview {
     this.onTracking = opts.onTracking || null;
     this.trackAttempt = 0;
     this.trackingError = ""; // "load", "timeout" or "dropped" while trackingFailed
+    this.looping = false; // pose loop started by this preview and not stopped since
+    this.lastFrameAt = 0; // performance.now() of the last processed frame (person or not)
+    this.person = null; // null until the first frame, then the debounced "someone is there"
+    this.personSince = 0; // when the opposite answer started (0: it hasn't)
     this.token = 0;
     this.on = false;
     this.facing = "environment";
@@ -56,6 +78,7 @@ export class Preview {
   dropTracking() {
     if (!this.on || this.trackingFailed) return;
     this.trackAttempt++;
+    this.looping = false;
     stopPoseLoop();
     this.overlay.clear();
     this.trackingFailed = true;
@@ -126,6 +149,7 @@ export class Preview {
     const attempt = ++this.trackAttempt;
     this.trackingFailed = false;
     this.trackingError = "";
+    this.looping = false;
     this.setStatus(this.onTracking ? "" : "Loading body tracking…");
     this.tracking("loading");
     let timer = null;
@@ -162,15 +186,40 @@ export class Preview {
       clearTimeout(timer);
     }
     if (token !== this.token || attempt !== this.trackAttempt) return false;
+    this.person = null;
+    this.personSince = 0;
+    this.lastFrameAt = performance.now();
+    this.looping = true;
     startPoseLoop(this.video, (poses, tGrab) => {
       const pose = poses && poses[0];
       this.overlay.draw(pose ? pose.keypoints : null);
       this.debug.onPoses(poses);
+      this.lastFrameAt = performance.now();
+      this.notePerson(personIn(poses), this.lastFrameAt);
       if (this.onPoses) this.onPoses(poses, tGrab, this.video);
     });
     this.setStatus(this.wrongCameraText(), "warn");
-    this.tracking("on");
+    // No "on" yet: the state stays "loading" until the first frame says who is there.
     return true;
+  }
+
+  /** Debounced person signal: "on" (someone there) or "none" (tracking runs, nobody seen). */
+  notePerson(seen, now) {
+    if (this.person === null) {
+      this.person = seen; // first frame decides at once
+    } else if (seen === this.person) {
+      this.personSince = 0;
+      return;
+    } else if (!this.personSince) {
+      this.personSince = now;
+      return;
+    } else if (now - this.personSince < PERSON_HOLD_MS) {
+      return;
+    } else {
+      this.person = seen;
+    }
+    this.personSince = 0;
+    this.tracking(this.person ? "on" : "none");
   }
 
   wrongCameraText() {
@@ -184,6 +233,7 @@ export class Preview {
     if (!this.on && !isCameraActive()) return;
     this.on = false;
     this.info = null;
+    this.looping = false;
     stopPoseLoop();
     stopCamera(this.video);
     this.overlay.clear();

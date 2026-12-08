@@ -15,7 +15,7 @@ import { seekUploadVideo, waitForVideoMetadata } from "./upload-media.js";
 export function initPhaseComparison(host) {
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = new URL("../phase-comparison.css?v=1.7.5", import.meta.url).href;
+  link.href = new URL("../phase-comparison.css?v=1.7.6", import.meta.url).href;
   document.head.append(link);
   const section = document.createElement("section");
   section.className = "phase-comparison";
