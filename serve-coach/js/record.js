@@ -65,6 +65,18 @@ export function initRecord({ debug, openClip }) {
     el.classList.toggle("on", good >= 13);
   }
 
+  /* Camera and tracking status when the pose loop isn't running (onPoses covers the rest). */
+  function paintTrack() {
+    const el = $("recTrack");
+    if (!preview.cameraOn) {
+      el.textContent = "Camera off";
+      el.classList.remove("on");
+    } else if (!getPoseInfo().running) {
+      el.textContent = preview.trackingFailed ? "Camera on · Tracking off" : "Camera on · Loading tracking…";
+      el.classList.remove("on");
+    }
+  }
+
   /* ---------- messages ---------- */
   function msg(text, kind) {
     const el = $("recMsg");
@@ -149,17 +161,19 @@ export function initRecord({ debug, openClip }) {
       b.textContent = "Start recording";
       b.classList.add("btn-ball");
       b.classList.remove("btn-danger");
-      b.disabled = !preview.ready || switching;
+      // Recording needs only the camera. Without tracking the clip is saved as video only.
+      b.disabled = !preview.cameraOn || switching;
     }
     $("recEnd").disabled = practice.state !== "idle";
     paintChoices();
+    if (active) paintTrack();
   }
 
   async function startClip() {
     msg("");
     const v = $("recVideo");
-    if (!preview.ready || !v.videoWidth) {
-      msg("Wait for the camera and tracking to start.", "error");
+    if (!preview.cameraOn || !v.videoWidth) {
+      msg("Wait for the camera to start.", "error");
       return;
     }
     if (!tripod) {
@@ -174,8 +188,12 @@ export function initRecord({ debug, openClip }) {
         width: v.videoWidth,
         height: v.videoHeight,
         backend: getPoseInfo().backend.name,
+        tracking: preview.ready,
       });
+      if (res.cancelled) return updateButton();
       if (res.warning) msg(res.warning + " Long clips may not fit.", "error");
+      else if (!preview.ready)
+        msg("Recording without body tracking. This clip will have no movement data.", "");
     } catch (e) {
       if (e instanceof StorageLowError)
         msg(
@@ -263,8 +281,8 @@ export function initRecord({ debug, openClip }) {
   function startCountdown() {
     msg("");
     const v = $("recVideo");
-    if (!preview.ready || !v.videoWidth) {
-      msg("Wait for the camera and tracking to start.", "error");
+    if (!preview.cameraOn || !v.videoWidth) {
+      msg("Wait for the camera to start.", "error");
       return;
     }
     if (!tripod) {
@@ -340,6 +358,22 @@ export function initRecord({ debug, openClip }) {
     renderClips();
   });
 
+  /* ---------- clips cut off by a reload or a closed page (not kept) ---------- */
+  function droppedMsg(n) {
+    msg(
+      n === 1
+        ? "Your last clip was cut off when the page closed or reloaded, so it wasn’t saved. Please record it again."
+        : `${n} clips were cut off when the page closed or reloaded, so they weren’t saved. Please record them again.`,
+      "error",
+    );
+  }
+  window.addEventListener("clips-dropped", () => {
+    if (!active) return; // shown on the next visit to Record instead
+    const n = store.takeDroppedClips();
+    if (n) droppedMsg(n);
+    renderClips();
+  });
+
   /* ---------- practice events ---------- */
   let endedBy = null;
   practice.on((type, detail) => {
@@ -350,7 +384,7 @@ export function initRecord({ debug, openClip }) {
         $("recBadge").textContent = "REC " + fmtTime(practice.elapsedMs);
       }, 250);
     }
-    if (type === "clip-stopping" || type === "clip-saved") {
+    if (type === "clip-stopping" || type === "clip-saved" || type === "clip-discarded") {
       clearInterval(timer);
       $("recBadge").hidden = true;
       $("recBadge").textContent = "REC 0:00";
@@ -422,6 +456,12 @@ export function initRecord({ debug, openClip }) {
     meta.textContent = `Tripod ${tripodName(c.tripodPosition)} · ${camName(c.camera)} camera · ${fmtTime((c.video && c.video.durationMs) || 0)} · ${fmtMB((c.video && c.video.bytes) || 0)}`;
     top.append(title, meta);
     li.appendChild(top);
+    if (c.poses && c.poses.tracking === false && !c.poses.frames) {
+      const f = document.createElement("span");
+      f.className = "clip-flag";
+      f.textContent = "No movement data (tracking was off)";
+      li.appendChild(f);
+    }
     if (c.status && c.status.startsWith("interrupted")) {
       const f = document.createElement("span");
       f.className = "clip-flag";
@@ -531,14 +571,20 @@ export function initRecord({ debug, openClip }) {
       msg("Recording stopped when the app went into the background. The clip was saved.", "error");
       interruptedWhileAway = false;
     }
+    const dropped = store.takeDroppedClips();
+    if (dropped) droppedMsg(dropped);
     await preview.start(facing);
     updateButton();
   }
 
   async function leave() {
     active = false;
+    if (counting) cancelCountdown();
     if (practice.state === "recording" || practice.state === "starting")
       await stopClip("left the Record screen");
+    // Saving can take a few seconds. If the player came back to Record meanwhile, the camera
+    // is theirs again: don't turn it off under them.
+    if (active) return;
     preview.stop();
     $("recTrack").textContent = "Camera off";
     $("recTrack").classList.remove("on");
@@ -547,11 +593,16 @@ export function initRecord({ debug, openClip }) {
   document.addEventListener("visibilitychange", async () => {
     if (!active) return;
     if (document.hidden) {
+      if (counting) cancelCountdown(); // never start a clip in the background
       if (practice.state === "recording") {
         interruptedWhileAway = true;
         await stopClip("app went to the background", true);
+      } else if (practice.state === "starting") {
+        await stopClip("app went to the background", true); // cancels the start
       }
-      preview.stop();
+      // Saving can take a few seconds. If the player is back by now, the visible branch has
+      // already reclaimed the camera: stopping it here would leave Record with no camera.
+      if (document.hidden || !active) preview.stop();
     } else {
       if (interruptedWhileAway) {
         msg(
@@ -564,8 +615,11 @@ export function initRecord({ debug, openClip }) {
       updateButton();
     }
   });
+  // Closing or reloading mid-clip: partial clips aren't kept (see KNOWN-LIMITATIONS). Discard
+  // it now; if the page dies first, recovery removes it on the next launch.
   window.addEventListener("pagehide", () => {
-    if (practice.state === "recording") practice.stopClip("page closed", true);
+    if (counting) cancelCountdown();
+    if (practice.state === "recording" || practice.state === "starting") practice.discardClip();
   });
 
   // Keep the button state in step with the camera becoming ready.

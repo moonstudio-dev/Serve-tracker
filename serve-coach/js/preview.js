@@ -29,7 +29,10 @@ export class Preview {
     this.info = null;
     if (els.retry)
       els.retry.addEventListener("click", () => {
-        if (this.wantOn) this.start(this.facing);
+        if (!this.wantOn) return;
+        // Camera fine, tracking failed: load tracking again without restarting the camera.
+        if (this.on && this.trackingFailed) this.startTracking(this.token);
+        else this.start(this.facing);
       });
   }
 
@@ -85,6 +88,13 @@ export class Preview {
     const front =
       res.info.facingMode === "user" || (facing === "user" && res.info.facingMode === "unknown");
     if (this.els.box) this.els.box.classList.toggle("mirror", front);
+    this.wrongCamera =
+      isMobileDevice() && facing === "environment" && res.info.facingMode === "user";
+    return this.startTracking(token);
+  }
+
+  /** Load MoveNet and start the pose loop on the running camera. Resolves true when tracking runs. */
+  async startTracking(token) {
     this.trackingFailed = false;
     this.setStatus("Loading body tracking…");
     try {
@@ -92,8 +102,9 @@ export class Preview {
     } catch (e) {
       if (token !== this.token) return false;
       this.trackingFailed = true;
+      // The camera still works, so recording does too (video only, no movement data).
       this.setStatus(
-        "Body tracking couldn’t load. Check your connection, then try again.",
+        "Body tracking couldn’t load, so clips will have no movement data. You can still record. Check your connection and tap Try again to load tracking.",
         "error",
         true,
       );
@@ -107,11 +118,9 @@ export class Preview {
       this.debug.onPoses(poses);
       if (this.onPoses) this.onPoses(poses, tGrab, this.video);
     });
-    const wrongCamera =
-      isMobileDevice() && facing === "environment" && res.info.facingMode === "user";
     this.setStatus(
-      wrongCamera ? "No rear camera was available, so the front camera is in use." : "",
-      wrongCamera ? "warn" : "",
+      this.wrongCamera ? "No rear camera was available, so the front camera is in use." : "",
+      this.wrongCamera ? "warn" : "",
     );
     return true;
   }

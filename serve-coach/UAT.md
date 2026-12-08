@@ -50,7 +50,13 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 ### 7. Close and reopen
 1. Start a clip and close the browser tab (or swipe the browser away). Reopen the URL.
 
-**Expected:** you're offered *Continue practice*. The clip is kept as *interrupted* (the last few seconds may be missing) or marked *no video saved* if it was very short.
+**Expected (v1.7.3 and later):** you're offered *Continue practice*. The clip you were recording is **not** kept. On Record a message says it was cut off and asks you to record it again. Clips saved earlier in the practice are all still there.
+
+### 7b. Tracking can't load
+1. Open the app, then switch on flight mode (keep Wi‑Fi off) before going to Record for the first time, so body tracking can't download.
+2. Wait for the message that body tracking couldn't load.
+
+**Expected:** the status reads *Camera on · Tracking off* and **Start recording** works. The saved clip is labelled *No movement data* and replays without a skeleton. Turn the connection back on and tap *Try again*: tracking starts without the camera restarting.
 
 ### 8. Replay with skeleton
 1. Progress › Video recordings › open several clips (Behind, Side, Front).
@@ -80,4 +86,6 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 
 ---
 
-**UAT passes when** scenarios 1–10 pass on both iPhone and Android (11 and 12 recommended), with no lost clips other than the documented crash case.
+**Record on every run:** the version badge text (top right), the URL and the date, so each result is tied to the build you actually saw.
+
+**UAT passes when** scenarios 1–10 and 7b pass on both iPhone and Android (11 and 12 recommended), with no lost clips other than the documented crash case.
