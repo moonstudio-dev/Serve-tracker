@@ -490,6 +490,40 @@ record.enter = () => {
   return _enter();
 };
 
+/* ---------- #26 first-launch safety card ----------
+ * Shown once, on the first app open (so always before the first recording), until the player
+ * taps "OK, got it". The acknowledgement is kept on this phone only (localStorage). If storage
+ * is unavailable it is remembered for this page only, so the card shows again next launch but
+ * never loops. Escape / Android back can't dismiss it silently: the dialog reopens.
+ */
+let safetyOk = !!prefs.get(KEYS.safety);
+function showSafety() {
+  const dlg = $("safety");
+  if (safetyOk || dlg.open) return;
+  if (typeof dlg.showModal === "function") {
+    dlg.showModal();
+  } else {
+    // Old browsers without <dialog>: show it in place and make the page behind it inert.
+    dlg.classList.add("no-modal");
+    dlg.setAttribute("open", "");
+    document.querySelectorAll("header.bar, main, nav.tabs").forEach((el) => el.setAttribute("inert", ""));
+    $("safetyOk").focus();
+  }
+}
+$("safety").addEventListener("cancel", (e) => e.preventDefault());
+$("safety").addEventListener("close", () => {
+  if (!safetyOk) setTimeout(showSafety, 0); // closed without the button (e.g. repeated Escape)
+});
+$("safetyOk").addEventListener("click", () => {
+  safetyOk = true;
+  prefs.set(KEYS.safety, { okAt: new Date().toISOString() });
+  const dlg = $("safety");
+  document.querySelectorAll("[inert]").forEach((el) => el.removeAttribute("inert"));
+  dlg.classList.remove("no-modal");
+  if (typeof dlg.close === "function" && dlg.open) dlg.close();
+  else dlg.removeAttribute("open");
+});
+
 const practiceReady = recoverUnfinishedClips()
   .then(markUnknownTripodPositions)
   .catch(() => {});
@@ -501,3 +535,4 @@ practiceReady
   })
   .catch(() => {});
 route();
+showSafety();

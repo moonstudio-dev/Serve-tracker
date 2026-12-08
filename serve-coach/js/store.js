@@ -29,6 +29,7 @@ export const KEYS = {
   profile: "sc-profile", // { hand: 'R'|'L', handSetAt }
   notes: "sc-notes", // legacy string[]; migrated to IndexedDB on upgrade
   camera: "sc-camera", // 'environment' | 'user'
+  safety: "sc-safety", // { okAt } once the first-launch safety card is acknowledged (#26)
 };
 
 export const prefs = {

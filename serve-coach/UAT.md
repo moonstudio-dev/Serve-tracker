@@ -10,6 +10,13 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 
 ---
 
+### 0. First launch: safety card (v1.7.4 and later)
+1. Use a phone that has never opened the app, or clear the site's data first (iPhone: Settings › Apps › Safari › Advanced › Website Data › remove the site; Android Chrome: tap the icon left of the address › Site settings › Delete data). Open the URL.
+2. Read the card, then tap **OK, got it**. Reload the page, then close and reopen the browser.
+3. Tap **Start a practice** and go on to Camera setup.
+
+**Expected:** before anything else, a card *Before you serve* says exactly: *Warm up first: easy shoulder, arm and leg movements. Stop if you feel pain. Check your court area is clear, and keep your phone and tripod out of the way of your swing.* It has one button, *OK, got it*; tapping outside the card (or Android back) doesn't skip it. After *OK, got it* it doesn't come back on reload or reopen. Camera setup shows *Warmed up? Stop if anything hurts.* under the heading, with no tap needed, every time you start a practice. (VoiceOver/TalkBack, optional: the card's heading and text are read out when it opens.)
+
 ### 1. First practice, Behind position
 1. Home › **Start a practice**. Choose **Both**, target **10**. Start practice.
 2. Camera setup: choose your hand and **Behind**. Follow steps 2–5 (tripod 3–4 m behind you, hip height, phone upright). Note the distance you actually used.
@@ -97,4 +104,4 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 
 **Record on every run:** the version badge text (top right), the URL and the date, so each result is tied to the build you actually saw.
 
-**UAT passes when** scenarios 1–10 and 7b pass on both iPhone and Android (11 and 12 recommended), with no lost clips other than the documented crash case.
+**UAT passes when** scenarios 0–10 and 7b pass on both iPhone and Android (11 and 12 recommended), with no lost clips other than the documented crash case.

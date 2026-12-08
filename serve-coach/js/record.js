@@ -218,7 +218,8 @@ export function initRecord({ debug, openClip }) {
   }
 
   /* ---------- hands-free countdown (recording starts only at zero) ---------- */
-  let timerSec = +(localStorage.getItem("sc-rec-timer") ?? 3);
+  // Via prefs (same stored value, "0"/"3"/"5"), so blocked storage can't stop the app loading.
+  let timerSec = +(prefs.get("sc-rec-timer") ?? 3);
   if (![0, 3, 5].includes(timerSec)) timerSec = 3;
   const paintTimer = () =>
     document
@@ -229,7 +230,7 @@ export function initRecord({ debug, openClip }) {
     b.addEventListener("click", () => {
       if (counting) return;
       timerSec = +b.dataset.rectimer;
-      localStorage.setItem("sc-rec-timer", String(timerSec));
+      prefs.set("sc-rec-timer", timerSec);
       paintTimer();
     }),
   );

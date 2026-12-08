@@ -29,6 +29,11 @@ Each item says whether it is **confirmed** (seen in our own tests), **documented
 
 - **By design (from v1.7.3):** if body tracking can't load (for example on a weak connection at the court), recording still works. The Record screen shows *Camera on · Tracking off*, and the clip is saved as video only, labelled *No movement data*, with no skeleton in Replay. *Try again* loads tracking without restarting the camera. For testing only, adding `?notracking=1` to the URL forces this state (UAT 7b).
 
+## Safety message (from v1.7.4)
+- **By design:** the *Before you serve* card is shown once per browser storage. It shows again if the site's data is cleared, in a private window, or (potential, as for recordings above) when the app is opened from the Home Screen for the first time. If the browser blocks storage, it shows on every launch.
+- **By design:** the line *Warmed up? Stop if anything hurts.* is on Camera setup, which every new practice passes. *Continue practice* on Record goes straight back to recording, so it isn't shown again in that case.
+- The app gives a general reminder only; it doesn't check warm-up, pain or the court area.
+
 ## Replay and skeleton
 - The skeleton is the live tracking result saved during recording, not a re-analysis. Where tracking was weak during recording (poor light, body out of frame, other people in view) the replay skeleton is missing or jumps.
 - Skeleton alignment is measured on a clip's first replay (10–20 seconds). If a clip has too little tracked movement, a standard per-browser alignment is used; it can be off by a fraction of a second.

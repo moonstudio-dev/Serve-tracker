@@ -2,7 +2,8 @@
 Headless check of v1.7.3 fixes: badge, record-without-tracking, start/stop race,
 discard on reload, crash recovery, and the Web Lock guard. Tracking CDN is blocked on purpose.
 v1.7.4: ?notracking=1 test flag (#22), cut-off message instead of "Recording error" (#21),
-resume banners count only kept clips (#23)."""
+resume banners count only kept clips (#23).
+#26: first-launch safety card (shown once, "OK, got it") and the Camera setup safety line."""
 import subprocess, sys, time, json
 from playwright.sync_api import sync_playwright
 
@@ -15,6 +16,10 @@ results, errors = [], []
 def check(name, ok, detail=""):
     results.append((name, bool(ok), detail)); print(("PASS " if ok else "FAIL ") + name, detail)
 
+SAFETY_TEXT = ("Warm up first: easy shoulder, arm and leg movements. Stop if you feel pain. Check your court "
+               "area is clear, and keep your phone and tripod out of the way of your swing.")
+SETUP_LINE = "Warmed up? Stop if anything hurts."
+
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=[
@@ -26,6 +31,25 @@ try:
         page = ctx.new_page()
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(URL); page.wait_for_timeout(1500)
+
+        # 0. #26 First-launch safety card: shown once with the exact text; Escape can't skip it;
+        #    "OK, got it" hides it and it stays gone after a reload (later steps run without it).
+        check("#26 safety card shown on first launch", page.is_visible("#safety")
+              and page.evaluate("() => document.getElementById('safety').matches(':modal')"))
+        check("#26 safety card text is exact", page.text_content("#safetyText") == SAFETY_TEXT
+              and page.text_content("#safetyH") == "Before you serve", repr(page.text_content("#safetyText")))
+        r = page.evaluate("""() => { const b = document.getElementById('safetyOk'); const r = b.getBoundingClientRect();
+            return {focus: document.activeElement && document.activeElement.closest('#safety') !== null,
+                    label: b.textContent, h: r.height, w: r.width} }""")
+        check("#26 focus in card, one 'OK, got it' button >= 44px", r["focus"] and r["label"] == "OK, got it"
+              and r["h"] >= 44 and page.locator("#safety button").count() == 1, json.dumps(r))
+        page.keyboard.press("Escape"); page.wait_for_timeout(300)
+        page.keyboard.press("Escape"); page.wait_for_timeout(300)
+        check("#26 Escape does not dismiss the card", page.is_visible("#safety"))
+        page.click("#safetyOk"); page.wait_for_timeout(300)
+        check("#26 'OK, got it' hides the card", not page.is_visible("#safety"))
+        page.reload(); page.wait_for_timeout(1500)
+        check("#26 card does not return after reload", not page.is_visible("#safety"))
 
         # 1. Version badge matches the build
         badge = page.text_content(".app-ver"); ver = page.get_attribute("html", "data-version")
@@ -216,6 +240,25 @@ try:
         check("#22 ?notracking=1 forces Camera on · Tracking off", t2 == "Camera on · Tracking off"
               and "notracking=1" in (e2 or ""), f"{t2!r} / {e2!r}")
         check("#22 recording still possible with the flag", not page.is_disabled("#recBtn"), page.text_content("#recBtn"))
+
+        # 13. #26 Safety line on Camera setup (passed at the start of every new practice)
+        page.goto(URL + "#camera"); page.wait_for_timeout(1500)
+        check("#26 setup line visible on Camera setup", page.is_visible("#camera") and page.is_visible("#camSafety")
+              and page.text_content("#camSafety").strip() == SETUP_LINE, repr(page.text_content("#camSafety")))
+        check("#26 safety card not shown again later", not page.is_visible("#safety"))
+
+        # 14. #26 Storage blocked: the card still shows, the button hides it, no errors or loop.
+        ctx2 = b.new_context(viewport={"width": 390, "height": 844})
+        ctx2.route("**/cdn.jsdelivr.net/**", lambda r: r.abort())
+        ctx2.route("**/fonts.*/**", lambda r: r.abort())
+        ctx2.add_init_script("""Object.defineProperty(window, 'localStorage', {configurable: true,
+            get() { throw new DOMException('blocked', 'SecurityError'); }});""")
+        q = ctx2.new_page(); q.on("pageerror", lambda e: errors.append("no-storage: " + str(e)))
+        q.goto(URL); q.wait_for_timeout(1500)
+        shown = q.is_visible("#safety")
+        q.click("#safetyOk"); q.wait_for_timeout(1000)
+        check("#26 storage blocked: card shows and 'OK, got it' hides it", shown and not q.is_visible("#safety"))
+        ctx2.close()
 
         check("no page errors", not errors, json.dumps(errors[:5]))
         b.close()

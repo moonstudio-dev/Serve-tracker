@@ -418,6 +418,15 @@ svg{display:block}
 .dbg-check p{margin:6px 0 0}
 .screen>*,.block>*{min-width:0} /* let grid children shrink to the screen width */
 .notice b{display:block}
+/* #26 safety: first-launch card (modal dialog) and the Camera setup reminder line */
+.safety{width:min(calc(100vw - 40px),calc(var(--app) - 40px));max-height:calc(100dvh - 40px);overflow:auto;margin:auto;padding:20px;border:1.5px solid var(--rule);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);display:grid;gap:14px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.safety:not([open]){display:none}
+.safety::backdrop{background:rgba(12,26,48,.72)}
+.safety.no-modal{position:fixed;inset:0;z-index:20;box-shadow:0 0 0 100vmax rgba(12,26,48,.72)}
+.safety h2{font-size:2rem}
+.safety p{color:var(--ink-2)}
+.safety-line{display:flex;gap:10px;align-items:center;font-weight:700}
+.safety-line svg{flex:none;width:22px;height:22px;color:var(--grass)}
 </style>
 <!-- Pinned to the versions the original tracker (root index.html) runs on. -->
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.11.0/dist/tf-core.min.js"></script>
@@ -537,6 +546,7 @@ svg{display:block}
 <section class="screen" id="camera" aria-labelledby="cameraH" hidden>
   <ol class="journey" aria-label="Step 3 of 5: Camera"><li class="done"><span>1</span>Start</li><li class="done"><span>2</span>Practice</li><li class="now" aria-current="step"><span>3</span>Camera</li><li class=""><span>4</span>Readiness</li><li class=""><span>5</span>Record</li></ol>
   <div class="step-h"><h1 id="cameraH" style="font-size:2.6rem">Camera setup</h1><p>Where your tripod stands today and which phone camera you’ll use.</p></div>
+  <p class="callout safety-line" id="camSafety"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.4-7-10V5l7-2 7 2v6c0 5.6-7 10-7 10z"/><path d="M9 12l2 2 4-4"/></svg><span>Warmed up? Stop if anything hurts.</span></p>
   <div class="card cam-last" id="camLast" hidden>
     <span class="field-label">Last time you used</span>
     <p class="cam-last-v" id="camLastText"></p>
@@ -730,6 +740,13 @@ svg{display:block}
   </div>
 </section>
 </main>
+
+<!-- ================= #26 FIRST-LAUNCH SAFETY CARD (shown once, until "OK, got it") ================= -->
+<dialog class="safety" id="safety" aria-labelledby="safetyH" aria-describedby="safetyText">
+  <h2 id="safetyH">Before you serve</h2>
+  <p id="safetyText">Warm up first: easy shoulder, arm and leg movements. Stop if you feel pain. Check your court area is clear, and keep your phone and tripod out of the way of your swing.</p>
+  <button class="btn btn-ball btn-block" type="button" id="safetyOk" autofocus>OK, got it</button>
+</dialog>
 
 <nav class="tabs" aria-label="Main"><div class="wrap">
   <a class="tab" href="#home" data-tab="home"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12L13 4l9 8"/><path d="M6.5 10.5V21h13V10.5"/><path d="M11 21v-5h4v5"/></svg>Home</a>
