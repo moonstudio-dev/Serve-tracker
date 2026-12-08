@@ -72,7 +72,7 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 1. Open the app, then switch on flight mode (keep Wi‑Fi off) before going to Record for the first time, so body tracking can't download.
 2. Wait for the message that body tracking couldn't load.
 
-**Expected:** the status reads *Camera on · Tracking off* and **Start recording** works. The saved clip is labelled *No movement data* and replays without a skeleton. Option B only: turn the connection back on and tap *Try again*: tracking starts without the camera restarting.
+**Expected:** the pill on the video reads *Tracking off* with a separate *Try again* button (v1.7.5; earlier versions said *Camera on · Tracking off*), and the record button works. Tapping the pill (not Try again) opens a short explanation. The saved clip is labelled *No movement data* and replays without a skeleton. Option B only: turn the connection back on and tap *Try again*: tracking starts without the camera restarting.
 
 ### 8. Replay with skeleton
 1. Progress › Video recordings › open several clips (Behind, Side, Front).

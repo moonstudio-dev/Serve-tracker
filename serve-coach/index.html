@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="1.7.4">
+<html lang="en" data-version="1.7.5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -427,6 +427,77 @@ svg{display:block}
 .safety p{color:var(--ink-2)}
 .safety-line{display:flex;gap:10px;align-items:center;font-weight:700}
 .safety-line svg{flex:none;width:22px;height:22px;color:var(--grass)}
+/* ---------- v1.7.5 (#27/#29) Record: full-screen camera ----------
+   Fixed colours (not theme variables): everything sits on live video, so every piece of text
+   has its own dark backing (rgba(11,20,38,.85) gives >= 4.5:1 for white text even over white). */
+body.cam-mode::before,body.cam-mode .bar{display:none}
+#record.rec-cam{position:fixed;z-index:5;top:0;left:0;right:0;bottom:calc(var(--tab-h) + 1.5px + env(safe-area-inset-bottom,0px));display:block;padding:0;background:#0B1426;color:#fff;overflow:hidden}
+.rec-cam :focus-visible{outline-color:#D8F23A}
+.rec-stage{position:absolute;z-index:1;top:env(safe-area-inset-top,0px);bottom:0;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px)}
+.rec-stage video,.rec-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.rec-stage video{object-fit:contain;background:#0B1426} /* whole recorded frame, never cropped */
+.rec-stage canvas{pointer-events:none}
+.rec-cam .rec-count{border-radius:0;background:rgba(11,20,38,.8)} /* AA over a bright picture */
+.rec-cam .rec-count small{opacity:1;font-size:.9375rem}
+.rec-top{position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 8px);left:calc(env(safe-area-inset-left,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px);display:grid;justify-items:center;gap:8px;pointer-events:none}
+.rec-top>*{pointer-events:auto}
+.rec-info{display:grid;justify-items:center;gap:2px;background:rgba(11,20,38,.85);border-radius:14px;padding:5px 12px;text-align:center;font-size:.8125rem;font-weight:700;line-height:1.35}
+.rec-safety{display:inline-flex;align-items:center;gap:6px;font-weight:400}
+.rec-safety svg{width:15px;height:15px;flex:none;color:#7CF0A8}
+.pill{display:inline-flex;align-items:center;gap:2px;background:#fff;color:#0E2340;border-radius:999px;padding:0 2px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.pill button{min-height:48px;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;border-radius:999px}
+.pill-info{display:inline-flex;align-items:center;gap:8px;padding:0 10px 0 9px;min-width:48px;font-size:1rem}
+.pill-ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none;background:#566C8A}
+.pill-ic svg{width:18px;height:18px;display:none}
+.pill[data-s="off"] .pill-ic{background:#B4531B}.pill[data-s="off"] .i-off{display:block}
+.pill[data-s="loading"] .i-wait{display:block}
+.pill[data-s="on"] .pill-ic{background:#2F7A4E}.pill[data-s="on"] .i-on{display:block}
+.pill.mini .pill-info{padding:0 10px}
+.pill.mini .pill-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pill-retry{padding:0 4px;margin-left:-6px}
+.pill-retry span{display:block;background:#1E4F8C;color:#fff;border-radius:999px;padding:6px 12px;font-size:.875rem}
+.rec-cam .cam-msg{gap:6px}
+.rec-cam .cam-status{background:rgba(11,20,38,.85);color:#fff;padding:6px 12px;border-radius:12px;font-size:.875rem;max-width:34ch}
+.rec-cam .cam-status[data-kind=error]{color:#FFB4A8}
+.rec-cam .cam-status[data-kind=warn]{color:#fff;background:rgba(11,20,38,.85)}
+.rec-cam #recRetry{min-height:48px;background:rgba(11,20,38,.85);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.rec-cam .rec-resume{position:absolute;z-index:4;left:16px;right:16px;top:50%;transform:translateY(-50%);max-width:440px;margin:0 auto;color:var(--ink)}
+.rec-bot{position:absolute;z-index:2;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);bottom:0;padding:28px 12px 8px;display:grid;justify-items:center;gap:4px;background:linear-gradient(rgba(11,20,38,0),rgba(11,20,38,.55) 45%)}
+.rec-cam .rec-msg{max-width:420px;background:rgba(11,20,38,.85);color:#fff;border-radius:12px;padding:8px 12px;font-size:.875rem;margin-bottom:4px}
+.rec-cam .rec-msg[data-kind=error]{color:#FFB4A8}
+.rec-cam .rec-msg[data-kind=ok]{color:#9FF0C0}
+.rec-chips{display:flex;justify-content:center;gap:4px}
+.rec-chip{min-height:48px;min-width:48px;padding:0 2px;border:0;background:transparent;color:#fff;font:inherit;font-weight:700;font-size:.875rem;cursor:pointer;display:inline-grid;place-items:center;border-radius:999px}
+.chip-v{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 12px;border-radius:999px;background:rgba(11,20,38,.85);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);white-space:nowrap}
+.chip-v svg{width:16px;height:16px}
+.chip-caret{font-size:.75rem}
+.rec-chip:disabled{cursor:default}
+.rec-chip:disabled .chip-v{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2);color:#B9C6D9}
+.rec-cam .rec-go{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;max-width:420px}
+.rec-go .rec-clips-btn{justify-self:start}
+.rec-go .rec-timer-btn{justify-self:end}
+.shutter{width:80px;height:80px;border-radius:50%;border:4px solid #fff;background:rgba(11,20,38,.35);display:grid;place-items:center;padding:0;cursor:pointer}
+.shutter-i{width:60px;height:60px;border-radius:50%;background:#E5484D;transition:all .15s ease}
+.shutter[data-mode="rec"] .shutter-i{width:30px;height:30px;border-radius:6px}
+.shutter[data-mode="count"] .shutter-i{width:30px;height:30px;border-radius:6px;background:#fff}
+.shutter[data-mode="new"] .shutter-i{background:#D8F23A}
+.shutter:disabled{opacity:.45;cursor:default}
+.rec-tap,.rec-cam .rec-badge{margin:0;font-size:.875rem;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(11,20,38,.85);color:#fff}
+.rec-cam .rec-badge{position:static;transform:none;display:inline-flex;align-items:center;background:#B3261E;font-variant-numeric:tabular-nums}
+.sheet{width:min(calc(100vw - 24px),456px);max-height:calc(100dvh - 40px);overflow:auto;margin:auto;padding:20px;border:0;border-radius:var(--r-lg);background:#13264A;color:#fff;display:grid;gap:14px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.sheet:not([open]){display:none}
+.sheet::backdrop{background:rgba(5,10,20,.6)}
+.sheet.no-modal{position:fixed;inset:0;z-index:20}
+.sheet h2{font-size:1.75rem}
+.sheet :focus-visible{outline-color:#D8F23A}
+.sheet .btn-quiet{color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.sheet .row .btn{flex:1}
+@media (orientation:landscape) and (max-height:520px){
+  .rec-bot{left:auto;top:env(safe-area-inset-top,0px);width:250px;align-content:center;padding:8px 10px;background:linear-gradient(90deg,rgba(11,20,38,0),rgba(11,20,38,.55) 30%)}
+  .rec-top{right:calc(env(safe-area-inset-right,0px) + 256px)}
+  .rec-chips{flex-wrap:wrap}
+  .shutter{width:72px;height:72px}.shutter-i{width:54px;height:54px}
+}
 </style>
 <!-- Pinned to the versions the original tracker (root index.html) runs on. -->
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.11.0/dist/tf-core.min.js"></script>
@@ -436,46 +507,46 @@ svg{display:block}
 <!-- version:start -->
 <script type="importmap">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=1.7.4",
-  "./js/backup-controls.js": "./js/backup-controls.js?v=1.7.4",
-  "./js/camera.js": "./js/camera.js?v=1.7.4",
-  "./js/coach-qa.js": "./js/coach-qa.js?v=1.7.4",
-  "./js/coaching-insights.js": "./js/coaching-insights.js?v=1.7.4",
-  "./js/contact-analysis.js": "./js/contact-analysis.js?v=1.7.4",
-  "./js/debug.js": "./js/debug.js?v=1.7.4",
-  "./js/features.js": "./js/features.js?v=1.7.4",
-  "./js/historical-comparison.js": "./js/historical-comparison.js?v=1.7.4",
-  "./js/journal.js": "./js/journal.js?v=1.7.4",
-  "./js/journal-export.js": "./js/journal-export.js?v=1.7.4",
-  "./js/labels.js": "./js/labels.js?v=1.7.4",
-  "./js/library.js": "./js/library.js?v=1.7.4",
-  "./js/movement-analysis.js": "./js/movement-analysis.js?v=1.7.4",
-  "./js/notes.js": "./js/notes.js?v=1.7.4",
-  "./js/overlay.js": "./js/overlay.js?v=1.7.4",
-  "./js/phase-comparison.js": "./js/phase-comparison.js?v=1.7.4",
-  "./js/phase-reference.js": "./js/phase-reference.js?v=1.7.4",
-  "./js/pose.js": "./js/pose.js?v=1.7.4",
-  "./js/pose-timeline.js": "./js/pose-timeline.js?v=1.7.4",
-  "./js/practice.js": "./js/practice.js?v=1.7.4",
-  "./js/practice-backup.js": "./js/practice-backup.js?v=1.7.4",
-  "./js/practice-data.js": "./js/practice-data.js?v=1.7.4",
-  "./js/preview.js": "./js/preview.js?v=1.7.4",
-  "./js/progress-coaching.js": "./js/progress-coaching.js?v=1.7.4",
-  "./js/record.js": "./js/record.js?v=1.7.4",
-  "./js/recorder.js": "./js/recorder.js?v=1.7.4",
-  "./js/replay.js": "./js/replay.js?v=1.7.4",
-  "./js/replay-metrics.js": "./js/replay-metrics.js?v=1.7.4",
-  "./js/save-video.js": "./js/save-video.js?v=1.7.4",
-  "./js/serve-phases.js": "./js/serve-phases.js?v=1.7.4",
-  "./js/session.js": "./js/session.js?v=1.7.4",
-  "./js/session-progress.js": "./js/session-progress.js?v=1.7.4",
-  "./js/store.js": "./js/store.js?v=1.7.4",
-  "./js/swing-arc.js": "./js/swing-arc.js?v=1.7.4",
-  "./js/training.js": "./js/training.js?v=1.7.4",
-  "./js/upload-media.js": "./js/upload-media.js?v=1.7.4"
+  "./js/app.js": "./js/app.js?v=1.7.5",
+  "./js/backup-controls.js": "./js/backup-controls.js?v=1.7.5",
+  "./js/camera.js": "./js/camera.js?v=1.7.5",
+  "./js/coach-qa.js": "./js/coach-qa.js?v=1.7.5",
+  "./js/coaching-insights.js": "./js/coaching-insights.js?v=1.7.5",
+  "./js/contact-analysis.js": "./js/contact-analysis.js?v=1.7.5",
+  "./js/debug.js": "./js/debug.js?v=1.7.5",
+  "./js/features.js": "./js/features.js?v=1.7.5",
+  "./js/historical-comparison.js": "./js/historical-comparison.js?v=1.7.5",
+  "./js/journal.js": "./js/journal.js?v=1.7.5",
+  "./js/journal-export.js": "./js/journal-export.js?v=1.7.5",
+  "./js/labels.js": "./js/labels.js?v=1.7.5",
+  "./js/library.js": "./js/library.js?v=1.7.5",
+  "./js/movement-analysis.js": "./js/movement-analysis.js?v=1.7.5",
+  "./js/notes.js": "./js/notes.js?v=1.7.5",
+  "./js/overlay.js": "./js/overlay.js?v=1.7.5",
+  "./js/phase-comparison.js": "./js/phase-comparison.js?v=1.7.5",
+  "./js/phase-reference.js": "./js/phase-reference.js?v=1.7.5",
+  "./js/pose.js": "./js/pose.js?v=1.7.5",
+  "./js/pose-timeline.js": "./js/pose-timeline.js?v=1.7.5",
+  "./js/practice.js": "./js/practice.js?v=1.7.5",
+  "./js/practice-backup.js": "./js/practice-backup.js?v=1.7.5",
+  "./js/practice-data.js": "./js/practice-data.js?v=1.7.5",
+  "./js/preview.js": "./js/preview.js?v=1.7.5",
+  "./js/progress-coaching.js": "./js/progress-coaching.js?v=1.7.5",
+  "./js/record.js": "./js/record.js?v=1.7.5",
+  "./js/recorder.js": "./js/recorder.js?v=1.7.5",
+  "./js/replay.js": "./js/replay.js?v=1.7.5",
+  "./js/replay-metrics.js": "./js/replay-metrics.js?v=1.7.5",
+  "./js/save-video.js": "./js/save-video.js?v=1.7.5",
+  "./js/serve-phases.js": "./js/serve-phases.js?v=1.7.5",
+  "./js/session.js": "./js/session.js?v=1.7.5",
+  "./js/session-progress.js": "./js/session-progress.js?v=1.7.5",
+  "./js/store.js": "./js/store.js?v=1.7.5",
+  "./js/swing-arc.js": "./js/swing-arc.js?v=1.7.5",
+  "./js/training.js": "./js/training.js?v=1.7.5",
+  "./js/upload-media.js": "./js/upload-media.js?v=1.7.5"
 }}
 </script>
-<script type="module" src="js/app.js?v=1.7.4"></script>
+<script type="module" src="js/app.js?v=1.7.5"></script>
 <!-- version:end -->
 </head>
 <body>
@@ -483,7 +554,7 @@ svg{display:block}
   <a class="mark" href="#home" aria-label="Ace.Tennis home">
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#D8F23A" stroke="#1B2A05" stroke-width="1.5"/><path d="M4.5 5.5c4 3 4 12 0 15M21.5 5.5c-4 3-4 12 0 15" fill="none" stroke="#fff" stroke-width="2"/></svg>
     Ace.Tennis</a>
-  <span class="app-ver" title="App version">v1.7.4</span>
+  <span class="app-ver" title="App version">v1.7.5</span>
 </div></header>
 
 <main class="wrap">
@@ -632,49 +703,64 @@ svg{display:block}
 </section>
 
 <!-- ================= RECORD (was LIVE) ================= -->
-<section class="screen" id="record" aria-labelledby="recordH" hidden>
+<!-- v1.7.5 (#27/#29): full-screen camera like a phone camera app. Video fills the space above
+     the tab bar (object-fit: contain, so the whole recorded frame shows); controls float on it. -->
+<section class="screen rec-cam" id="record" aria-labelledby="recordH" hidden>
   <h1 class="vh" id="recordH">Record practice</h1>
+  <div class="rec-stage" id="recBox">
+    <video id="recVideo" autoplay playsinline muted></video>
+    <canvas id="recCanvas"></canvas>
+    <div class="rec-count" id="recCount" aria-live="assertive" hidden><span id="recCountN">3</span><small>Tap to cancel</small></div>
+  </div>
+  <div class="rec-top">
+    <p class="rec-info"><span class="rec-session" id="recSession">New practice</span>
+      <span class="rec-safety" id="recSafety"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.4-7-10V5l7-2 7 2v6c0 5.6-7 10-7 10z"/><path d="M9 12l2 2 4-4"/></svg><span>Warmed up? Stop if anything hurts.</span></span></p>
+    <!-- Status pill: a polite live region; the details button and Try again are siblings. -->
+    <div class="pill" id="recPill" role="status" aria-live="polite" aria-atomic="true" data-s="" hidden>
+      <button type="button" class="pill-info" id="recPillInfo" aria-haspopup="dialog"><span class="pill-ic" aria-hidden="true"><svg class="i-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8 11h8M9.5 21l2.5-6 2.5 6"/><path d="M3 3l18 18" stroke-width="2.6"/></g></svg><svg class="i-wait" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></g></svg><svg class="i-on" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="pill-t" id="recPillText">Loading tracking…</span></button>
+      <button type="button" class="pill-retry" id="recPillRetry" hidden><span>Try again</span></button>
+    </div>
+    <div class="cam-msg"><p class="cam-status" id="recStatus" role="status" hidden></p><button class="btn btn-quiet" type="button" id="recRetry" hidden>Try again</button></div>
+  </div>
   <div class="card rec-resume" id="recResume" hidden>
     <p id="recResumeText">You have an unfinished practice.</p>
     <div class="row"><button class="btn btn-court" type="button" id="recContinue">Continue practice</button><button class="btn btn-quiet" type="button" id="recNew">Start new practice</button></div>
   </div>
-  <div class="court-screen rec-screen">
-    <ol class="journey" aria-label="Step 5 of 5: Record"><li class="done"><span>1</span>Start</li><li class="done"><span>2</span>Practice</li><li class="done"><span>3</span>Camera</li><li class="done"><span>4</span>Readiness</li><li class="now" aria-current="step"><span>5</span>Record</li></ol>
-    <div class="live-top">
-      <span class="track" id="recTrack">Camera off</span>
-      <span class="rec-session" id="recSession">New practice</span>
-    </div>
-    <p class="rec-plan" id="recPlan" hidden></p>
-    <div class="phone rec-phone" id="recBox">
-      <video id="recVideo" autoplay playsinline muted></video>
-      <canvas id="recCanvas"></canvas>
-      <span class="rec-badge" id="recBadge" hidden>REC 0:00</span>
-      <div class="rec-count" id="recCount" aria-live="assertive" hidden><span id="recCountN">3</span><small>Tap to cancel</small></div>
-    </div>
-    <div class="cam-msg"><p class="cam-status" id="recStatus" role="status" hidden></p><button class="btn btn-quiet" type="button" id="recRetry" hidden>Try again</button></div>
-    <div class="rec-controls">
-      <div><span class="rec-label" id="recSideL">Court side</span>
-        <div class="seg" role="group" aria-labelledby="recSideL"><button type="button" data-recside="deuce" aria-pressed="true">Deuce</button><button type="button" data-recside="ad" aria-pressed="false">Ad</button></div></div>
-      <div><span class="rec-label" id="recPosL">Tripod position</span>
-        <div class="seg" role="group" aria-labelledby="recPosL"><button type="button" data-recpos="behind" aria-pressed="false">Behind</button><button type="button" data-recpos="side" aria-pressed="false">Side</button></div></div>
-      <div><span class="rec-label" id="recCamL">Phone camera</span>
-        <div class="seg" role="group" aria-labelledby="recCamL"><button type="button" data-reccam="environment" aria-pressed="true">Rear</button><button type="button" data-reccam="user" aria-pressed="false">Front</button></div></div>
+  <div class="rec-bot">
+    <p class="rec-msg" id="recMsg" aria-live="polite" hidden></p>
+    <div class="rec-chips">
+      <button type="button" class="rec-chip" id="recSideChip"><span class="chip-v"><span class="vh">Court side: </span><span id="recSideV">Deuce</span><span class="chip-caret" aria-hidden="true">▾</span></span></button>
+      <button type="button" class="rec-chip" id="recPosChip"><span class="chip-v"><span class="vh">Tripod: </span><span id="recPosV">Not set</span><span class="chip-caret" aria-hidden="true">▾</span></span></button>
     </div>
     <div class="rec-go">
-      <button class="btn btn-ball btn-block" type="button" id="recBtn" disabled>Start recording</button>
-      <div class="rec-timer"><span class="rec-label" id="recTimerL">Timer</span>
-        <div class="seg" role="group" aria-labelledby="recTimerL"><button type="button" data-rectimer="0" aria-pressed="false">Off</button><button type="button" data-rectimer="3" aria-pressed="true">3s</button><button type="button" data-rectimer="5" aria-pressed="false">5s</button></div></div>
+      <button type="button" class="rec-chip rec-clips-btn" id="recClipsBtn" aria-haspopup="dialog"><span class="chip-v" id="recClipCount">0 clips</span></button>
+      <button type="button" class="shutter" id="recBtn" data-mode="idle" disabled><span class="shutter-i" aria-hidden="true"></span><span class="vh" id="recBtnL">Start recording</span></button>
+      <button type="button" class="rec-chip rec-timer-btn" id="recTimerChip"><span class="chip-v"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/></svg><span id="recTimerV" aria-hidden="true">3s</span><span class="vh" id="recTimerA">Timer: 3 seconds</span></span></button>
     </div>
-    <p class="rec-msg" id="recMsg" aria-live="polite" hidden></p>
-    <div class="rec-clips">
-      <h2 class="rec-h">This practice</h2>
-      <ul class="clip-list" id="recClips"></ul>
-      <p class="rec-empty" id="recEmpty">No clips yet. Press Start recording, practise, then Stop to save a clip. Change side or camera between clips.</p>
-    </div>
-    <button class="btn btn-quiet btn-block" type="button" id="recEnd">End practice</button>
+    <p class="rec-tap" id="recTap">Tap to record</p>
+    <p class="rec-badge" id="recBadge" hidden>REC 0:00</p>
   </div>
-  <div class="live-foot"><a class="link" href="#ready">Check the picture again</a></div>
 </section>
+
+<!-- Record: tracking details (opened from the pill) -->
+<dialog class="sheet" id="recInfo" aria-labelledby="recInfoH">
+  <h2 id="recInfoH">Tracking off</h2>
+  <p id="recInfoText"></p>
+  <div class="row"><button class="btn btn-ball" type="button" id="recInfoRetry">Try again</button><button class="btn btn-quiet" type="button" id="recInfoClose">Close</button></div>
+</dialog>
+
+<!-- Record: this practice (opened from the clip count) -->
+<dialog class="sheet rec-screen" id="recSheet" aria-labelledby="recSheetH">
+  <h2 class="rec-h" id="recSheetH">This practice</h2>
+  <p class="rec-plan" id="recPlan" hidden></p>
+  <ul class="clip-list" id="recClips"></ul>
+  <p class="rec-empty" id="recEmpty">No clips yet. Tap the record button, practise, then tap it again to save a clip. Change side or tripod between clips.</p>
+  <div><span class="rec-label" id="recCamL">Phone camera</span>
+    <div class="seg" role="group" aria-labelledby="recCamL"><button type="button" data-reccam="environment" aria-pressed="true">Rear</button><button type="button" data-reccam="user" aria-pressed="false">Front</button></div></div>
+  <button class="btn btn-quiet btn-block" type="button" id="recEnd">End practice</button>
+  <a class="btn btn-quiet btn-block" href="#ready" id="recCheck">Check the picture again</a>
+  <button class="btn btn-ball btn-block" type="button" id="recSheetClose">Close</button>
+</dialog>
 
 <!-- ================= REPLAY (MVP1 Stage B) ================= -->
 <section class="screen" id="replay" aria-labelledby="rpTitle" hidden>

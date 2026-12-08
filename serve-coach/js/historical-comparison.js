@@ -29,7 +29,7 @@ export function initHistoricalComparison(host, chooseUpload) {
   host.before(panel);
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = new URL("../historical-comparison.css?v=1.7.4", import.meta.url).href;
+  link.href = new URL("../historical-comparison.css?v=1.7.5", import.meta.url).href;
   document.head.append(link);
   const q = (selector) => panel.querySelector(selector);
   q("[data-upload]").addEventListener("click", chooseUpload);
