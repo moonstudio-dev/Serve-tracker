@@ -168,7 +168,8 @@ export function initLibrary({ openClip, onDeleted }) {
               ? " · no video saved"
               : c.status === "interrupted"
                 ? " · interrupted"
-                : "");
+                : "") +
+            (c.poses && c.poses.tracking === false && !c.poses.frames ? " · no movement data" : "");
       const go = document.createElement("span");
       go.className = "lib-go";
       go.textContent = c.restoredWithoutVideo ? "Analysis only" : "Replay ›";

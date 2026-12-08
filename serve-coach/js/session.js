@@ -34,6 +34,24 @@ export class StorageLowError extends Error {
   }
 }
 
+/** Thrown inside startClip when stopClip() was called before the clip finished starting. */
+class StartCancelled extends Error {}
+
+/**
+ * Hold a Web Lock named after the clip while it records. The browser frees it when the clip
+ * stops or the page dies, so crash recovery (store.recoverUnfinishedClips) can tell a clip
+ * that is still recording in another tab from one left behind by a closed page.
+ * Returns a release function. Browsers without Web Locks get a no-op.
+ */
+export const clipLockName = (clipId) => "ace-clip-" + clipId;
+function holdClipLock(clipId) {
+  if (!navigator.locks || !navigator.locks.request) return () => {};
+  let release;
+  const held = new Promise((r) => (release = r));
+  navigator.locks.request(clipLockName(clipId), () => held).catch(() => {});
+  return release;
+}
+
 export class PracticeSession {
   constructor() {
     this.session = null;
@@ -91,14 +109,24 @@ export class PracticeSession {
     if (this.state !== "idle") return {};
     if (!recordingSupported()) throw new Error("This browser cannot record video.");
     this.state = "starting";
+    this._cancelStart = false;
+    // Every await below can be overtaken by stopClip() (user left the screen, app went to the
+    // background). Check after each one so a cancelled start never switches to "recording".
+    const check = () => {
+      if (this._cancelStart) throw new StartCancelled();
+    };
+    let finishStarting;
+    this._starting = new Promise((r) => (finishStarting = r));
     try {
       const st = await store.storageStatus();
+      check();
       if (st.freeMB !== null && st.freeMB < MIN_START_MB) throw new StorageLowError(st.freeMB);
       const warning =
         st.freeMB !== null && st.freeMB < WARN_START_MB
           ? `Storage is getting low (about ${Math.round(st.freeMB)} MB free).`
           : null;
       if (!this.session) await this.newSession();
+      check();
       store.requestPersistentStorage(); // best effort; granted on Android, usually not on iPhone
 
       const clip = await store.createClip(this.session.id, {
@@ -123,6 +151,8 @@ export class PracticeSession {
           backend: meta.backend || "",
           inputMode: "full",
           fps: null,
+          // false when body tracking wasn't running at the start (the clip is video only)
+          tracking: meta.tracking !== false,
         },
       });
       this.clip = {
@@ -149,13 +179,25 @@ export class PracticeSession {
           }
         },
       });
+      this.releaseLock = holdClipLock(clip.id);
+      check();
       await this.rec.start();
+      check();
       await store.updateClip(clip.id, { video: { ...clip.video, mime: this.rec.mime } });
+      check();
       this.state = "recording";
       this.storageTimer = setInterval(() => this.checkStorage(), STORAGE_CHECK_MS);
       this.emit("clip-start", this.clip);
       return { warning };
     } catch (e) {
+      // Release the MediaRecorder and the screen wake lock, or they leak (battery drain).
+      if (this.rec) {
+        try {
+          await this.rec.stop();
+        } catch (x) {
+          /* ignore */
+        }
+      }
       if (this.clip) {
         try {
           await store.deleteClip(this.clip);
@@ -163,16 +205,23 @@ export class PracticeSession {
           /* ignore */
         }
       }
+      if (this.releaseLock) this.releaseLock();
+      this.releaseLock = null;
       this.clip = null;
       this.rec = null;
       this.state = "idle";
+      if (e instanceof StartCancelled) return { cancelled: true };
       throw e;
+    } finally {
+      this._starting = null;
+      this._cancelStart = false;
+      finishStarting();
     }
   }
 
   saveChunk(blob, seq) {
     const c = this.clip;
-    if (!c) return;
+    if (!c || c.discarded) return;
     const p = store.putChunk(c.id, seq, blob).catch((err) => {
       c.writeErrors.push(err.name);
       if (err.name === "QuotaExceededError") {
@@ -221,12 +270,59 @@ export class PracticeSession {
   }
 
   /**
+   * Throw away the clip being recorded (the page is closing or reloading). Partial clips are not
+   * kept: the player records it again. Best effort: if the page dies first, the clip is still
+   * marked 'recording' and store.recoverUnfinishedClips() removes it on the next launch.
+   */
+  discardClip() {
+    if (this.state === "idle") return;
+    if (this.state === "starting") {
+      this._cancelStart = true;
+      return;
+    }
+    const c = this.clip;
+    const rec = this.rec;
+    this.state = "stopping";
+    clearInterval(this.storageTimer);
+    if (c) c.discarded = true; // late chunk writes are ignored
+    (async () => {
+      try {
+        if (rec) await rec.stop();
+      } catch (e) {
+        /* ignore */
+      }
+      try {
+        if (c) {
+          await Promise.allSettled(c.chunkWrites);
+          await store.deleteClip(c);
+        }
+      } catch (e) {
+        /* recovered on next launch */
+      } finally {
+        if (this.releaseLock) this.releaseLock();
+        this.releaseLock = null;
+        this.clip = null;
+        this.rec = null;
+        this.state = "idle";
+        this.emit("clip-discarded", c);
+      }
+    })();
+  }
+
+  /**
    * Stop and save the clip. reason: 'stopped' (normal), or why it was stopped.
    * interrupted = true when the app was backgrounded, closed or failed mid-clip.
    * Resolves with the saved clip record (or null if nothing was recorded).
    */
   async stopClip(reason = "stopped", interrupted = false) {
     if (this.state === "idle") return null;
+    if (this.state === "starting") {
+      // Not recording yet: cancel the start (startClip cleans up) and wait for it to finish.
+      this._cancelStart = true;
+      if (this.rec) this.rec.stopRequested = true;
+      await this._starting;
+      return null;
+    }
     if (this._stopping) return this._stopping;
     this.state = "stopping";
     this.emit("clip-stopping");
@@ -284,6 +380,8 @@ export class PracticeSession {
         // saved stay; the clip is recovered as interrupted on next launch. Never stay stuck.
         this.emit("error", e);
       } finally {
+        if (this.releaseLock) this.releaseLock();
+        this.releaseLock = null;
         this.clip = null;
         this.rec = null;
         this.state = "idle";

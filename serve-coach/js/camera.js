@@ -103,6 +103,7 @@ export async function startCamera(videoEl, facing = "environment") {
       message: "The camera only works on a secure (https) page in a supported browser.",
     };
   }
+  const startGen = generation; // if stopCamera() runs while we wait, this start was cancelled
   try {
     if (!isCameraActive()) {
       const gen = generation;
@@ -124,8 +125,12 @@ export async function startCamera(videoEl, facing = "environment") {
     videoEl.setAttribute("playsinline", "");
     await videoEl.play();
     if (fresh) await portraitSafetyNet(videoEl);
+    if (startGen !== generation) return { ok: false, code: "Cancelled", message: "" };
     return { ok: true, info: getInfo(videoEl) };
   } catch (error) {
+    // Stopped while starting (user left the screen, switched camera or the app went to the
+    // background): not a camera fault, so no error message, and don't stop the newer stream.
+    if (startGen !== generation) return { ok: false, code: "Cancelled", message: "" };
     stopCamera(videoEl);
     const code = (error && error.name) || "Error";
     return { ok: false, code, message: MESSAGES[code] || "The camera couldn’t start. Try again." };
@@ -141,9 +146,10 @@ export async function startCamera(videoEl, facing = "environment") {
  */
 async function portraitSafetyNet(videoEl) {
   if (!isMobileDevice() || !isPortraitScreen()) return;
-  await new Promise((r) => setTimeout(r, 600));
-  if (!(videoEl.videoWidth > videoEl.videoHeight)) return;
   const gen = generation;
+  await new Promise((r) => setTimeout(r, 600));
+  if (gen !== generation || !stream) return; // camera stopped during the wait
+  if (!(videoEl.videoWidth > videoEl.videoHeight)) return;
   const facing = lastRequest && lastRequest.video && lastRequest.video.facingMode;
   stream.getTracks().forEach((t) => t.stop()); // release first: some Android phones can't open twice
   let s;

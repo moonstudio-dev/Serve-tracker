@@ -21,6 +21,9 @@ if n == 0:
     html, n = re.subn(r'<script type="module" src="js/app.js[^"]*"></script>', block, html)
 assert n == 1, 'version block not found'
 html = re.sub(r'<html lang="en"[^>]*>', f'<html lang="en" data-version="{version}">', html, count=1)
+# The visible badge comes from the same version, so it can't drift from the build again.
+html, nb = re.subn(r'(<span class="app-ver"[^>]*>)v[^<]*(</span>)', lambda m: f'{m.group(1)}v{version}{m.group(2)}', html)
+assert nb == 1, 'version badge not found'
 page.write_text(html, encoding='utf-8')
 
 # Stylesheets loaded from modules: give them the same version so phones don't mix old CSS.

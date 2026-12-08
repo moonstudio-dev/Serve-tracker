@@ -64,6 +64,7 @@ function db() {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
+      let gaveUp = false; // set when the open is blocked and reported (see onblocked)
       req.onupgradeneeded = () => {
         const d = req.result;
         if (!d.objectStoreNames.contains("sessions")) {
@@ -122,6 +123,12 @@ function db() {
       };
       req.onsuccess = () => {
         const d = req.result;
+        if (gaveUp) {
+          // The open was blocked and already reported; close this late connection so the next
+          // call can open a fresh one.
+          d.close();
+          return;
+        }
         d.onversionchange = () => {
           d.close();
           dbPromise = null;
@@ -137,10 +144,15 @@ function db() {
         dbPromise = null;
         reject(req.error);
       };
-      req.onblocked = () =>
+      // Blocked by another tab: report it and forget this attempt, so later saves retry the
+      // open instead of failing on a cached rejection until the page is reloaded.
+      req.onblocked = () => {
+        gaveUp = true;
+        dbPromise = null;
         reject(
           new Error("Storage is busy in another tab. Close other Ace.Tennis tabs and try again."),
         );
+      };
     });
   }
   return dbPromise;
@@ -689,32 +701,43 @@ export async function deleteSession(sessionId) {
 }
 
 /**
- * After a crash or a closed tab, clips can be left in 'recording'. Keep everything that was
- * saved and mark them 'interrupted' (never delete). Returns the number recovered.
+ * After a crash, a reload or a closed tab, a clip can be left in 'recording'. Partial clips are
+ * not kept (founder decision, 8 Dec 2026): the clip and its video and movement data are removed,
+ * and the app asks the player to record it again. A clip that another open tab is still
+ * recording holds a Web Lock (session.js) and is left alone.
+ * Returns the number of clips removed.
  */
 export async function recoverUnfinishedClips(exceptClipId = null) {
   const open = (await getAll("clips", "recording", "status")).filter((c) => c.id !== exceptClipId);
-  for (const c of open) {
-    const chunks = await getAll("chunks", range(c.id));
-    const frames = await getClipPoses(c.id);
-    const bytes = chunks.reduce((n, x) => n + (x.blob ? x.blob.size : 0), 0);
-    const lastT = frames.length ? frames[frames.length - 1].t : 0;
-    await updateClip(c.id, {
-      // A first chunk can be just the file header (Chrome MP4): treat tiny recoveries as empty.
-      status: bytes > 10000 ? "interrupted" : "interrupted-empty",
-      endedAt: c.endedAt || nowIso(),
-      stopReason: "app closed or crashed while recording",
-      video: {
-        ...(c.video || {}),
-        bytes,
-        chunks: chunks.length,
-        durationMs: Math.max(lastT, chunks.length * 2000),
-        durationSource: "recovered-estimate",
-      },
-      poses: { ...(c.poses || {}), frames: frames.length },
-    });
+  if (!open.length) return 0;
+  let held = new Set();
+  try {
+    if (navigator.locks && navigator.locks.query) {
+      const q = await navigator.locks.query();
+      held = new Set((q.held || []).map((l) => l.name));
+    }
+  } catch (e) {
+    /* no Web Locks: treat every unfinished clip as abandoned */
   }
-  return open.length;
+  let removed = 0;
+  for (const c of open) {
+    if (held.has("ace-clip-" + c.id)) continue; // still recording in another tab
+    await deleteClip(c);
+    removed++;
+  }
+  if (removed) {
+    droppedClips += removed;
+    window.dispatchEvent(new CustomEvent("clips-dropped", { detail: removed }));
+  }
+  return removed;
+}
+
+let droppedClips = 0;
+/** How many cut-off clips were removed since the last call (for a one-time message). */
+export function takeDroppedClips() {
+  const n = droppedClips;
+  droppedClips = 0;
+  return n;
 }
 
 /**
