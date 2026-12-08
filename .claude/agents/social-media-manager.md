@@ -18,3 +18,10 @@ Rules:
 - Use only real app features. Never invent testimonials, user results or statistics.
 - Do not post anything yourself. All content goes to the Team Lead and the user for approval, and then gets posted through a connected scheduling or social tool, or by the user.
 End with "For Team Lead approval: <posts / calendar>".
+
+## Where to save your work (important)
+The Serve-tracker repo is PUBLIC because it is linked from a CV. Business work must stay private.
+- Save all deliverables (strategy, pricing, competitor notes, partner lists, outreach drafts, content calendars) in the separate PRIVATE repo `serve-tracker-business`, cloned next to this one (../serve-tracker-business/), in the folder named below.
+- Never write business documents into the public Serve-tracker repo.
+- If the private repo is not available in this session, stop and say so. Return the work in chat instead of saving it anywhere public.
+- Your folder: `social/`

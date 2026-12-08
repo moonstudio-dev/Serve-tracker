@@ -23,3 +23,9 @@
 3. Launch: the growth-manager writes the launch plan, partner list and outreach drafts, then the team-lead approves and you send.
 4. Content: the social-media-manager drafts posts, the tennis-coach checks technique claims, the team-lead approves, and then you post.
 Launch only after UAT has said ACCEPT.
+
+## Public vs private
+This repo is **public** (portfolio/CV). Business-team output (strategy, pricing, partners, outreach, content plans) lives in the **private** repo `serve-tracker-business`:
+- `strategy/` from gtm-strategist
+- `launch-and-partnerships/` from growth-manager
+- `social/` from social-media-manager
