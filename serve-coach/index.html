@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="1.7.6">
+<html lang="en" data-version="1.7.7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -455,6 +455,13 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
 .pill[data-s="none"] .pill-ic{background:#8A5A00}.pill[data-s="none"] .i-none{display:block}
 .pill.mini .pill-info{padding:0 10px}
 .pill.mini .pill-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pill-t{text-align:left;line-height:1.2}
+/* v1.7.7 #32: "Tracking off" on line 1, "you can still record" smaller on line 2 */
+.pill-sub{display:block;font-size:.8125rem;font-weight:600;color:#33476A}
+/* v1.7.7 #34: no frames for 2 s: icon greyed and dimmed, text "Checking tracking…" */
+.pill.checking .pill-ic{background:#6B7A90}
+.pill.checking .pill-ic svg{opacity:.7}
+.pill.checking .pill-t{color:#4A5A72}
 .pill-retry{padding:0 4px;margin-left:-6px}
 .pill-retry span{display:block;background:#1E4F8C;color:#fff;border-radius:999px;padding:6px 12px;font-size:.875rem}
 .rec-cam .cam-msg{gap:6px}
@@ -471,7 +478,9 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
 .rec-chip{min-height:48px;min-width:48px;padding:0 2px;border:0;background:transparent;color:#fff;font:inherit;font-weight:700;font-size:.875rem;cursor:pointer;display:inline-grid;place-items:center;border-radius:999px}
 .chip-v{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 12px;border-radius:999px;background:rgba(11,20,38,.85);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);white-space:nowrap}
 .chip-v svg{width:16px;height:16px}
-.chip-caret{font-size:.75rem}
+/* v1.7.7 #33: visible label ("Court ·") and a swap hint instead of a menu caret */
+.chip-k{font-weight:400;color:#D5DFEE}
+.chip-swap{font-size:.875rem;color:#D5DFEE;margin-left:1px}
 .rec-chip:disabled{cursor:default}
 .rec-chip:disabled .chip-v{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2);color:#B9C6D9}
 .rec-cam .rec-go{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;max-width:420px}
@@ -498,6 +507,16 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
   .rec-top{right:calc(env(safe-area-inset-right,0px) + 256px)}
   .rec-chips{flex-wrap:wrap}
   .shutter{width:72px;height:72px}.shutter-i{width:54px;height:54px}
+  /* v1.7.7: more room for the picture on Record: icon-only tabs (names kept for screen
+     readers), a lower tab bar and a narrower controls column. */
+  body.cam-mode{--tab-h:50px}
+  body.cam-mode .tab-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .rec-bot{width:236px}
+  .rec-top{right:calc(env(safe-area-inset-right,0px) + 242px)}
+  .rec-cam .rec-go{grid-template-columns:1fr 1fr;row-gap:4px}
+  .rec-cam .rec-go .shutter{grid-column:1/-1;grid-row:1;justify-self:center}
+  .rec-go .rec-clips-btn,.rec-go .rec-timer-btn{justify-self:center}
+  .rec-cam .rec-chip{min-height:44px}.rec-bot{gap:2px}.rec-cam .rec-msg{margin-bottom:0;padding:6px 10px}
 }
 </style>
 <!-- Pinned to the versions the original tracker (root index.html) runs on. -->
@@ -508,46 +527,46 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
 <!-- version:start -->
 <script type="importmap">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=1.7.6",
-  "./js/backup-controls.js": "./js/backup-controls.js?v=1.7.6",
-  "./js/camera.js": "./js/camera.js?v=1.7.6",
-  "./js/coach-qa.js": "./js/coach-qa.js?v=1.7.6",
-  "./js/coaching-insights.js": "./js/coaching-insights.js?v=1.7.6",
-  "./js/contact-analysis.js": "./js/contact-analysis.js?v=1.7.6",
-  "./js/debug.js": "./js/debug.js?v=1.7.6",
-  "./js/features.js": "./js/features.js?v=1.7.6",
-  "./js/historical-comparison.js": "./js/historical-comparison.js?v=1.7.6",
-  "./js/journal.js": "./js/journal.js?v=1.7.6",
-  "./js/journal-export.js": "./js/journal-export.js?v=1.7.6",
-  "./js/labels.js": "./js/labels.js?v=1.7.6",
-  "./js/library.js": "./js/library.js?v=1.7.6",
-  "./js/movement-analysis.js": "./js/movement-analysis.js?v=1.7.6",
-  "./js/notes.js": "./js/notes.js?v=1.7.6",
-  "./js/overlay.js": "./js/overlay.js?v=1.7.6",
-  "./js/phase-comparison.js": "./js/phase-comparison.js?v=1.7.6",
-  "./js/phase-reference.js": "./js/phase-reference.js?v=1.7.6",
-  "./js/pose.js": "./js/pose.js?v=1.7.6",
-  "./js/pose-timeline.js": "./js/pose-timeline.js?v=1.7.6",
-  "./js/practice.js": "./js/practice.js?v=1.7.6",
-  "./js/practice-backup.js": "./js/practice-backup.js?v=1.7.6",
-  "./js/practice-data.js": "./js/practice-data.js?v=1.7.6",
-  "./js/preview.js": "./js/preview.js?v=1.7.6",
-  "./js/progress-coaching.js": "./js/progress-coaching.js?v=1.7.6",
-  "./js/record.js": "./js/record.js?v=1.7.6",
-  "./js/recorder.js": "./js/recorder.js?v=1.7.6",
-  "./js/replay.js": "./js/replay.js?v=1.7.6",
-  "./js/replay-metrics.js": "./js/replay-metrics.js?v=1.7.6",
-  "./js/save-video.js": "./js/save-video.js?v=1.7.6",
-  "./js/serve-phases.js": "./js/serve-phases.js?v=1.7.6",
-  "./js/session.js": "./js/session.js?v=1.7.6",
-  "./js/session-progress.js": "./js/session-progress.js?v=1.7.6",
-  "./js/store.js": "./js/store.js?v=1.7.6",
-  "./js/swing-arc.js": "./js/swing-arc.js?v=1.7.6",
-  "./js/training.js": "./js/training.js?v=1.7.6",
-  "./js/upload-media.js": "./js/upload-media.js?v=1.7.6"
+  "./js/app.js": "./js/app.js?v=1.7.7",
+  "./js/backup-controls.js": "./js/backup-controls.js?v=1.7.7",
+  "./js/camera.js": "./js/camera.js?v=1.7.7",
+  "./js/coach-qa.js": "./js/coach-qa.js?v=1.7.7",
+  "./js/coaching-insights.js": "./js/coaching-insights.js?v=1.7.7",
+  "./js/contact-analysis.js": "./js/contact-analysis.js?v=1.7.7",
+  "./js/debug.js": "./js/debug.js?v=1.7.7",
+  "./js/features.js": "./js/features.js?v=1.7.7",
+  "./js/historical-comparison.js": "./js/historical-comparison.js?v=1.7.7",
+  "./js/journal.js": "./js/journal.js?v=1.7.7",
+  "./js/journal-export.js": "./js/journal-export.js?v=1.7.7",
+  "./js/labels.js": "./js/labels.js?v=1.7.7",
+  "./js/library.js": "./js/library.js?v=1.7.7",
+  "./js/movement-analysis.js": "./js/movement-analysis.js?v=1.7.7",
+  "./js/notes.js": "./js/notes.js?v=1.7.7",
+  "./js/overlay.js": "./js/overlay.js?v=1.7.7",
+  "./js/phase-comparison.js": "./js/phase-comparison.js?v=1.7.7",
+  "./js/phase-reference.js": "./js/phase-reference.js?v=1.7.7",
+  "./js/pose.js": "./js/pose.js?v=1.7.7",
+  "./js/pose-timeline.js": "./js/pose-timeline.js?v=1.7.7",
+  "./js/practice.js": "./js/practice.js?v=1.7.7",
+  "./js/practice-backup.js": "./js/practice-backup.js?v=1.7.7",
+  "./js/practice-data.js": "./js/practice-data.js?v=1.7.7",
+  "./js/preview.js": "./js/preview.js?v=1.7.7",
+  "./js/progress-coaching.js": "./js/progress-coaching.js?v=1.7.7",
+  "./js/record.js": "./js/record.js?v=1.7.7",
+  "./js/recorder.js": "./js/recorder.js?v=1.7.7",
+  "./js/replay.js": "./js/replay.js?v=1.7.7",
+  "./js/replay-metrics.js": "./js/replay-metrics.js?v=1.7.7",
+  "./js/save-video.js": "./js/save-video.js?v=1.7.7",
+  "./js/serve-phases.js": "./js/serve-phases.js?v=1.7.7",
+  "./js/session.js": "./js/session.js?v=1.7.7",
+  "./js/session-progress.js": "./js/session-progress.js?v=1.7.7",
+  "./js/store.js": "./js/store.js?v=1.7.7",
+  "./js/swing-arc.js": "./js/swing-arc.js?v=1.7.7",
+  "./js/training.js": "./js/training.js?v=1.7.7",
+  "./js/upload-media.js": "./js/upload-media.js?v=1.7.7"
 }}
 </script>
-<script type="module" src="js/app.js?v=1.7.6"></script>
+<script type="module" src="js/app.js?v=1.7.7"></script>
 <!-- version:end -->
 </head>
 <body>
@@ -555,7 +574,7 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
   <a class="mark" href="#home" aria-label="Ace.Tennis home">
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#D8F23A" stroke="#1B2A05" stroke-width="1.5"/><path d="M4.5 5.5c4 3 4 12 0 15M21.5 5.5c-4 3-4 12 0 15" fill="none" stroke="#fff" stroke-width="2"/></svg>
     Ace.Tennis</a>
-  <span class="app-ver" title="App version">v1.7.6</span>
+  <span class="app-ver" title="App version">v1.7.7</span>
 </div></header>
 
 <main class="wrap">
@@ -730,13 +749,13 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
   <div class="rec-bot">
     <p class="rec-msg" id="recMsg" aria-live="polite" hidden></p>
     <div class="rec-chips">
-      <button type="button" class="rec-chip" id="recSideChip"><span class="chip-v"><span class="vh">Court side: </span><span id="recSideV">Deuce</span><span class="chip-caret" aria-hidden="true">▾</span></span></button>
-      <button type="button" class="rec-chip" id="recPosChip"><span class="chip-v"><span class="vh">Tripod: </span><span id="recPosV">Not set</span><span class="chip-caret" aria-hidden="true">▾</span></span></button>
+      <button type="button" class="rec-chip" id="recSideChip"><span class="chip-v"><span class="vh">Court side: </span><span class="chip-k" aria-hidden="true">Court ·</span><span id="recSideV">Deuce</span><span class="chip-swap" aria-hidden="true">⇄</span></span></button>
+      <button type="button" class="rec-chip" id="recPosChip"><span class="chip-v"><span class="vh">Tripod: </span><span class="chip-k" aria-hidden="true">Tripod ·</span><span id="recPosV">Not set</span><span class="chip-swap" aria-hidden="true">⇄</span></span></button>
     </div>
     <div class="rec-go">
       <button type="button" class="rec-chip rec-clips-btn" id="recClipsBtn" aria-haspopup="dialog"><span class="chip-v" id="recClipCount">0 clips</span></button>
       <button type="button" class="shutter" id="recBtn" data-mode="idle" disabled><span class="shutter-i" aria-hidden="true"></span><span class="vh" id="recBtnL">Start recording</span></button>
-      <button type="button" class="rec-chip rec-timer-btn" id="recTimerChip"><span class="chip-v"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/></svg><span id="recTimerV" aria-hidden="true">3s</span><span class="vh" id="recTimerA">Timer: 3 seconds</span></span></button>
+      <button type="button" class="rec-chip rec-timer-btn" id="recTimerChip"><span class="chip-v"><span class="chip-k" aria-hidden="true">Timer ·</span><span id="recTimerV" aria-hidden="true">3s</span><span class="chip-swap" aria-hidden="true">⇄</span><span class="vh" id="recTimerA">Timer: 3 seconds</span></span></button>
     </div>
     <p class="rec-tap" id="recTap">Tap to record</p>
     <p class="rec-badge" id="recBadge" hidden>REC 0:00</p>
@@ -836,9 +855,9 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
 </dialog>
 
 <nav class="tabs" aria-label="Main"><div class="wrap">
-  <a class="tab" href="#home" data-tab="home"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12L13 4l9 8"/><path d="M6.5 10.5V21h13V10.5"/><path d="M11 21v-5h4v5"/></svg>Home</a>
-  <a class="tab" href="#record" data-tab="record"><svg viewBox="0 0 26 26" aria-hidden="true"><circle class="dot" cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 7c3 2.8 3 9.2 0 12M19.5 7c-3 2.8-3 9.2 0 12" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Record</a>
-  <a class="tab" href="#progress" data-tab="progress"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 21h18"/><path d="M8 17v-5M13 17V7M18 17v-8"/></svg>Progress</a>
+  <a class="tab" href="#home" data-tab="home"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12L13 4l9 8"/><path d="M6.5 10.5V21h13V10.5"/><path d="M11 21v-5h4v5"/></svg><span class="tab-l">Home</span></a>
+  <a class="tab" href="#record" data-tab="record"><svg viewBox="0 0 26 26" aria-hidden="true"><circle class="dot" cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 7c3 2.8 3 9.2 0 12M19.5 7c-3 2.8-3 9.2 0 12" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="tab-l">Record</span></a>
+  <a class="tab" href="#progress" data-tab="progress"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 21h18"/><path d="M8 17v-5M13 17V7M18 17v-8"/></svg><span class="tab-l">Progress</span></a>
 </div></nav>
 </body>
 </html>

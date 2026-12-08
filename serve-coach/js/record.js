@@ -14,6 +14,11 @@
  *
  * v1.7.6: fourth pill state "Not tracking you" (tracking runs, nobody in the picture; no Try
  * again, stays full size). "Tracking off" after 6 s now means no frames were processed at all.
+ *
+ * v1.7.7 (#31–#34): Try again shows "Loading tracking…" for at least 1 s and says when it
+ * failed again; the off pill reads "Tracking off · you can still record" (two lines); chips
+ * have visible labels, a swap hint and a confirmation for every change (timer locked while
+ * recording); after 2 s without processed frames the pill dims to "Checking tracking…".
  */
 
 import * as store from "./store.js";
@@ -68,38 +73,109 @@ export function initRecord({ debug, openClip }) {
    * If no frames are processed for TRACK_STALL_MS once the pose loop runs, tracking has
    * stopped and the pill goes to "off". Frames with nobody in them still count as processed.
    */
+  // v1.7.7 #32: the off pill says recording still works. " · " splits it into two visible lines
+  // (the " · " itself is only for screen readers), so the text read out is the full sentence.
   const PILL = {
     loading: "Loading tracking…",
-    off: "Tracking off",
+    off: "Tracking off · you can still record",
     on: "Tracking you",
     none: "Not tracking you",
+    check: "Checking tracking…",
   };
+  const HEAD = { ...PILL, off: "Tracking off" }; // details sheet heading
   const TRACK_STALL_MS = 6000;
+  // #34: no processed frames for this long: dim the pill and say "Checking tracking…".
+  const TRACK_CHECK_MS = 2000;
+  // #31: after Try again, "Loading tracking…" stays at least this long, even if it fails sooner.
+  const RETRY_MIN_MS = 1000;
   let trackState = "loading";
+  let checking = false;
   let miniTimer = null;
+  let retryUntil = 0; // performance.now() until which "off" waits after a Try again tap
+  let retryTimer = null;
+  let retried = false; // a Try again is in progress (for the "still couldn't load" message)
+  let retryFailedAt = null; // Date of the last Try again that failed, shown in the details sheet
   function onPoses(poses, tGrab, video) {
     const p = poses && poses[0];
     practice.addPose(p ? p.keypoints : null, tGrab, video.videoWidth, video.videoHeight);
+    if (checking) setChecking(false); // frames are back: straight back to the real state
   }
   function setTrack(st) {
+    clearTimeout(retryTimer);
+    const wait = retryUntil - performance.now();
+    if (st === "off" && wait > 0) {
+      // Keep "Loading tracking…" up for the rest of the second, so the tap visibly did something.
+      retryTimer = setTimeout(() => setTrack(st), wait);
+      return;
+    }
     trackState = st;
+    checking = false;
+    if (retried && st !== "loading") {
+      retried = false;
+      if (st === "off") {
+        retryFailedAt = new Date();
+        if (active)
+          msg("Tried again: tracking still couldn’t load. You can still record without movement data.", "error");
+      } else retryFailedAt = null;
+    }
     paintPill();
+  }
+  function setChecking(on) {
+    on = on && (trackState === "on" || trackState === "none");
+    if (on === checking) return;
+    checking = on;
+    paintPill();
+  }
+  function tryAgain() {
+    // Only a tracking reload gets the minimum loading time; a camera restart has its own messages.
+    if (preview.on && preview.trackingFailed) {
+      retryUntil = performance.now() + RETRY_MIN_MS;
+      retried = true;
+    }
+    preview.retry();
+  }
+  function setPillText(text) {
+    const el = $("recPillText");
+    const [main, sub] = text.split(" · ");
+    const parts = [document.createTextNode(main)];
+    if (sub) {
+      const sep = document.createElement("span");
+      sep.className = "vh";
+      sep.textContent = " · ";
+      const s2 = document.createElement("span");
+      s2.className = "pill-sub";
+      s2.textContent = sub;
+      parts.push(sep, s2);
+    }
+    el.replaceChildren(...parts);
   }
   function paintPill() {
     const pill = $("recPill");
     pill.hidden = !(active && preview.cameraOn); // camera messages use #recStatus instead
-    if (pill.dataset.s === trackState) return;
+    const key = trackState + (checking ? "+check" : "");
+    if (pill.dataset.k === key) return;
+    const stateChanged = pill.dataset.s !== trackState;
+    pill.dataset.k = key;
     pill.dataset.s = trackState;
-    $("recPillText").textContent = PILL[trackState];
+    pill.classList.toggle("checking", checking);
+    setPillText(checking ? PILL.check : PILL[trackState]);
     $("recPillRetry").hidden = trackState !== "off";
-    clearTimeout(miniTimer);
-    pill.classList.remove("mini");
-    if (trackState === "on") miniTimer = setTimeout(() => pill.classList.add("mini"), 3000);
+    if (stateChanged) {
+      clearTimeout(miniTimer);
+      pill.classList.remove("mini");
+      if (trackState === "on") miniTimer = setTimeout(() => pill.classList.add("mini"), 3000);
+    }
     if ($("recInfo").open) fillInfo();
   }
   function fillInfo() {
     const why = preview.trackingError;
-    $("recInfoH").textContent = PILL[trackState];
+    $("recInfoH").textContent = checking ? PILL.check : HEAD[trackState];
+    if (checking) {
+      $("recInfoText").textContent =
+        "No new pictures have been checked for a couple of seconds. If this lasts, tracking will show as off. You can keep recording.";
+      $("recInfoRetry").hidden = true;
+      return;
+    }
     $("recInfoText").textContent =
       trackState === "on"
         ? "Body tracking is on. Clips you record now include movement data for replay and coaching."
@@ -113,6 +189,10 @@ export function initRecord({ debug, openClip }) {
                 ? "Body tracking took too long to load, so clips won’t have movement data."
                 : "Body tracking couldn’t load, so clips won’t have movement data.") +
               " You can still record. Check your connection and tap Try again.";
+    // #31: say that Try again did run, and when.
+    if (trackState === "off" && retryFailedAt)
+      $("recInfoText").textContent +=
+        ` Last tried at ${retryFailedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}: still not working.`;
     $("recInfoRetry").hidden = trackState !== "off";
   }
   function openDialog(d) {
@@ -132,10 +212,10 @@ export function initRecord({ debug, openClip }) {
     fillInfo();
     openDialog($("recInfo"));
   });
-  $("recPillRetry").addEventListener("click", () => preview.retry());
+  $("recPillRetry").addEventListener("click", tryAgain);
   $("recInfoRetry").addEventListener("click", () => {
     closeDialog($("recInfo"));
-    preview.retry();
+    tryAgain();
   });
   $("recInfoClose").addEventListener("click", () => closeDialog($("recInfo")));
   $("recClipsBtn").addEventListener("click", () => openDialog($("recSheet")));
@@ -144,11 +224,14 @@ export function initRecord({ debug, openClip }) {
   // Tracking that stops mid-session (loop ended, or no frames processed for a while) goes back
   // to "off". An empty picture is not a stop: those frames are processed and keep the clock
   // fresh, and show "Not tracking you" instead.
+  // v1.7.7 #34: after TRACK_CHECK_MS without processed frames the pill dims ("Checking
+  // tracking…"); the full switch to "off" still waits for TRACK_STALL_MS. Checked every 0.5 s.
   setInterval(() => {
-    if (!active || !preview.looping || !preview.cameraOn) return;
-    if (!getPoseInfo().running || performance.now() - preview.lastFrameAt > TRACK_STALL_MS)
-      preview.dropTracking();
-  }, 1000);
+    if (!active || !preview.looping || !preview.cameraOn) return setChecking(false);
+    const idle = performance.now() - preview.lastFrameAt;
+    if (!getPoseInfo().running || idle > TRACK_STALL_MS) preview.dropTracking();
+    else setChecking(idle > TRACK_CHECK_MS);
+  }, 500);
 
   /* ---------- messages ---------- */
   function msg(text, kind) {
@@ -160,14 +243,16 @@ export function initRecord({ debug, openClip }) {
 
   /* ---------- side and camera ---------- */
   function paintChoices() {
-    // Chips: the visible value; the "Court side: " / "Tripod: " prefix is visually hidden.
+    // Chips: visible "Court · Deuce" / "Tripod · Behind" (label and ⇄ hidden from screen readers);
+    // the accessible names stay "Court side: Deuce" / "Tripod: Behind" (visually hidden prefix).
     $("recSideV").textContent = sideName(side);
     $("recPosV").textContent = tripod ? tripodName(tripod) : "Not set";
     document
       .querySelectorAll("[data-reccam]")
       .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.reccam === facing)));
-    const locked = practice.state !== "idle"; // side, tripod and camera locked while recording
-    document.querySelectorAll("#recSideChip,#recPosChip,[data-reccam]").forEach((b) => {
+    // Side, tripod, timer (v1.7.7 #33) and camera are locked while recording.
+    const locked = practice.state !== "idle";
+    document.querySelectorAll("#recSideChip,#recPosChip,#recTimerChip,[data-reccam]").forEach((b) => {
       b.disabled = locked;
     });
   }
@@ -178,18 +263,18 @@ export function initRecord({ debug, openClip }) {
     const cfg = prefs.get(KEYS.cfg) || {};
     prefs.set(KEYS.cfg, { ...cfg, side });
     paintChoices();
+    // #33: confirm every change, same pattern as the tripod chip.
+    msg(`Court side set to ${sideName(side)}. Next clips are saved as ${sideName(side)}.`, "ok");
   });
   // Tap cycles Behind ↔ Side (Behind first when not set yet).
   $("recPosChip").addEventListener("click", () => {
     if (practice.state !== "idle") return;
     const next = tripod === "behind" ? "side" : "behind";
-    const changed = !!tripod;
     setTripod(next);
-    if (changed)
-      msg(
-        `Tripod position set to ${tripodName(tripod)}. Next clips are saved as ${tripodName(tripod)}.`,
-        "ok",
-      );
+    msg(
+      `Tripod position set to ${tripodName(tripod)}. Next clips are saved as ${tripodName(tripod)}.`,
+      "ok",
+    );
   });
   let switching = false;
   document.querySelectorAll("[data-reccam]").forEach((b) =>
@@ -300,10 +385,16 @@ export function initRecord({ debug, openClip }) {
   paintTimer();
   // Tap cycles Off → 3s → 5s → Off.
   $("recTimerChip").addEventListener("click", () => {
-    if (counting) return;
+    if (counting || practice.state !== "idle") return;
     timerSec = timerSec === 0 ? 3 : timerSec === 3 ? 5 : 0;
     prefs.set("sc-rec-timer", timerSec);
     paintTimer();
+    msg(
+      timerSec
+        ? `Timer set to ${timerSec} s. Recording starts ${timerSec} s after you tap.`
+        : "Timer off. Recording starts as soon as you tap.",
+      "ok",
+    );
   });
   let audioCtx = null;
   // Create and resume the AudioContext synchronously inside the tap that starts the
