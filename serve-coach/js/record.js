@@ -11,6 +11,9 @@
  * 15 s). Tapping the pill opens plain-words details. Court side, tripod and timer are chips
  * that cycle on tap (same prefs as before); the clip count opens "This practice" (clip list,
  * phone camera, End practice).
+ *
+ * v1.7.6: fourth pill state "Not tracking you" (tracking runs, nobody in the picture; no Try
+ * again, stays full size). "Tracking off" after 6 s now means no frames were processed at all.
  */
 
 import * as store from "./store.js";
@@ -54,27 +57,32 @@ export function initRecord({ debug, openClip }) {
   let tripod = (prefs.get(KEYS.cfg) || {}).position || null;
   let timer = null;
   let interruptedWhileAway = false;
-  let lastPoseAt = 0;
   let counting = null; // hands-free countdown in progress (see below)
 
   /* ---------- tracking status pill ----------
-   * Three states; the icon and the words change, not only the colour. The pill is a polite
+   * Four states; the icon and the words change, not only the colour. The pill is a polite
    * live region, so a change is announced once (the text is only rewritten on a change).
-   * "Tracking you" shrinks to its icon after 3 s; the words stay for screen readers.
-   * If no poses arrive for TRACK_STALL_MS while tracking is "on", it goes back to "off".
+   * "on" = tracking runs and sees someone; "none" = tracking runs but nobody is in the picture
+   * (preview.js decides, with a 1 s debounce). Only "Tracking you" shrinks to its icon after
+   * 3 s (the words stay for screen readers); "Not tracking you" stays full size.
+   * If no frames are processed for TRACK_STALL_MS once the pose loop runs, tracking has
+   * stopped and the pill goes to "off". Frames with nobody in them still count as processed.
    */
-  const PILL = { loading: "Loading tracking…", off: "Tracking off", on: "Tracking you" };
+  const PILL = {
+    loading: "Loading tracking…",
+    off: "Tracking off",
+    on: "Tracking you",
+    none: "Not tracking you",
+  };
   const TRACK_STALL_MS = 6000;
   let trackState = "loading";
   let miniTimer = null;
   function onPoses(poses, tGrab, video) {
     const p = poses && poses[0];
     practice.addPose(p ? p.keypoints : null, tGrab, video.videoWidth, video.videoHeight);
-    lastPoseAt = performance.now();
   }
   function setTrack(st) {
     trackState = st;
-    if (st === "on") lastPoseAt = performance.now();
     paintPill();
   }
   function paintPill() {
@@ -95,7 +103,9 @@ export function initRecord({ debug, openClip }) {
     $("recInfoText").textContent =
       trackState === "on"
         ? "Body tracking is on. Clips you record now include movement data for replay and coaching."
-        : trackState === "loading"
+        : trackState === "none"
+          ? "Tracking is on, but it can’t see you. Step into the picture so your whole body shows, from head to feet."
+          : trackState === "loading"
           ? "Body tracking is loading. This can take a few seconds on a slow connection. You can record now, but clips started before it loads won’t have movement data."
           : why === "dropped"
             ? "Body tracking stopped working, so new clips won’t have movement data. You can still record. Tap Try again to restart it."
@@ -131,10 +141,12 @@ export function initRecord({ debug, openClip }) {
   $("recClipsBtn").addEventListener("click", () => openDialog($("recSheet")));
   $("recSheetClose").addEventListener("click", () => closeDialog($("recSheet")));
   $("recCheck").addEventListener("click", () => closeDialog($("recSheet")));
-  // Tracking that stops mid-session (loop ended, or no poses for a while) goes back to "off".
+  // Tracking that stops mid-session (loop ended, or no frames processed for a while) goes back
+  // to "off". An empty picture is not a stop: those frames are processed and keep the clock
+  // fresh, and show "Not tracking you" instead.
   setInterval(() => {
-    if (!active || trackState !== "on" || !preview.cameraOn) return;
-    if (!getPoseInfo().running || performance.now() - lastPoseAt > TRACK_STALL_MS)
+    if (!active || !preview.looping || !preview.cameraOn) return;
+    if (!getPoseInfo().running || performance.now() - preview.lastFrameAt > TRACK_STALL_MS)
       preview.dropTracking();
   }, 1000);
 

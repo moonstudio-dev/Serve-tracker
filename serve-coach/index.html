@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="1.7.5">
+<html lang="en" data-version="1.7.6">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -452,6 +452,7 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
 .pill[data-s="off"] .pill-ic{background:#B4531B}.pill[data-s="off"] .i-off{display:block}
 .pill[data-s="loading"] .i-wait{display:block}
 .pill[data-s="on"] .pill-ic{background:#2F7A4E}.pill[data-s="on"] .i-on{display:block}
+.pill[data-s="none"] .pill-ic{background:#8A5A00}.pill[data-s="none"] .i-none{display:block}
 .pill.mini .pill-info{padding:0 10px}
 .pill.mini .pill-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .pill-retry{padding:0 4px;margin-left:-6px}
@@ -507,46 +508,46 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
 <!-- version:start -->
 <script type="importmap">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=1.7.5",
-  "./js/backup-controls.js": "./js/backup-controls.js?v=1.7.5",
-  "./js/camera.js": "./js/camera.js?v=1.7.5",
-  "./js/coach-qa.js": "./js/coach-qa.js?v=1.7.5",
-  "./js/coaching-insights.js": "./js/coaching-insights.js?v=1.7.5",
-  "./js/contact-analysis.js": "./js/contact-analysis.js?v=1.7.5",
-  "./js/debug.js": "./js/debug.js?v=1.7.5",
-  "./js/features.js": "./js/features.js?v=1.7.5",
-  "./js/historical-comparison.js": "./js/historical-comparison.js?v=1.7.5",
-  "./js/journal.js": "./js/journal.js?v=1.7.5",
-  "./js/journal-export.js": "./js/journal-export.js?v=1.7.5",
-  "./js/labels.js": "./js/labels.js?v=1.7.5",
-  "./js/library.js": "./js/library.js?v=1.7.5",
-  "./js/movement-analysis.js": "./js/movement-analysis.js?v=1.7.5",
-  "./js/notes.js": "./js/notes.js?v=1.7.5",
-  "./js/overlay.js": "./js/overlay.js?v=1.7.5",
-  "./js/phase-comparison.js": "./js/phase-comparison.js?v=1.7.5",
-  "./js/phase-reference.js": "./js/phase-reference.js?v=1.7.5",
-  "./js/pose.js": "./js/pose.js?v=1.7.5",
-  "./js/pose-timeline.js": "./js/pose-timeline.js?v=1.7.5",
-  "./js/practice.js": "./js/practice.js?v=1.7.5",
-  "./js/practice-backup.js": "./js/practice-backup.js?v=1.7.5",
-  "./js/practice-data.js": "./js/practice-data.js?v=1.7.5",
-  "./js/preview.js": "./js/preview.js?v=1.7.5",
-  "./js/progress-coaching.js": "./js/progress-coaching.js?v=1.7.5",
-  "./js/record.js": "./js/record.js?v=1.7.5",
-  "./js/recorder.js": "./js/recorder.js?v=1.7.5",
-  "./js/replay.js": "./js/replay.js?v=1.7.5",
-  "./js/replay-metrics.js": "./js/replay-metrics.js?v=1.7.5",
-  "./js/save-video.js": "./js/save-video.js?v=1.7.5",
-  "./js/serve-phases.js": "./js/serve-phases.js?v=1.7.5",
-  "./js/session.js": "./js/session.js?v=1.7.5",
-  "./js/session-progress.js": "./js/session-progress.js?v=1.7.5",
-  "./js/store.js": "./js/store.js?v=1.7.5",
-  "./js/swing-arc.js": "./js/swing-arc.js?v=1.7.5",
-  "./js/training.js": "./js/training.js?v=1.7.5",
-  "./js/upload-media.js": "./js/upload-media.js?v=1.7.5"
+  "./js/app.js": "./js/app.js?v=1.7.6",
+  "./js/backup-controls.js": "./js/backup-controls.js?v=1.7.6",
+  "./js/camera.js": "./js/camera.js?v=1.7.6",
+  "./js/coach-qa.js": "./js/coach-qa.js?v=1.7.6",
+  "./js/coaching-insights.js": "./js/coaching-insights.js?v=1.7.6",
+  "./js/contact-analysis.js": "./js/contact-analysis.js?v=1.7.6",
+  "./js/debug.js": "./js/debug.js?v=1.7.6",
+  "./js/features.js": "./js/features.js?v=1.7.6",
+  "./js/historical-comparison.js": "./js/historical-comparison.js?v=1.7.6",
+  "./js/journal.js": "./js/journal.js?v=1.7.6",
+  "./js/journal-export.js": "./js/journal-export.js?v=1.7.6",
+  "./js/labels.js": "./js/labels.js?v=1.7.6",
+  "./js/library.js": "./js/library.js?v=1.7.6",
+  "./js/movement-analysis.js": "./js/movement-analysis.js?v=1.7.6",
+  "./js/notes.js": "./js/notes.js?v=1.7.6",
+  "./js/overlay.js": "./js/overlay.js?v=1.7.6",
+  "./js/phase-comparison.js": "./js/phase-comparison.js?v=1.7.6",
+  "./js/phase-reference.js": "./js/phase-reference.js?v=1.7.6",
+  "./js/pose.js": "./js/pose.js?v=1.7.6",
+  "./js/pose-timeline.js": "./js/pose-timeline.js?v=1.7.6",
+  "./js/practice.js": "./js/practice.js?v=1.7.6",
+  "./js/practice-backup.js": "./js/practice-backup.js?v=1.7.6",
+  "./js/practice-data.js": "./js/practice-data.js?v=1.7.6",
+  "./js/preview.js": "./js/preview.js?v=1.7.6",
+  "./js/progress-coaching.js": "./js/progress-coaching.js?v=1.7.6",
+  "./js/record.js": "./js/record.js?v=1.7.6",
+  "./js/recorder.js": "./js/recorder.js?v=1.7.6",
+  "./js/replay.js": "./js/replay.js?v=1.7.6",
+  "./js/replay-metrics.js": "./js/replay-metrics.js?v=1.7.6",
+  "./js/save-video.js": "./js/save-video.js?v=1.7.6",
+  "./js/serve-phases.js": "./js/serve-phases.js?v=1.7.6",
+  "./js/session.js": "./js/session.js?v=1.7.6",
+  "./js/session-progress.js": "./js/session-progress.js?v=1.7.6",
+  "./js/store.js": "./js/store.js?v=1.7.6",
+  "./js/swing-arc.js": "./js/swing-arc.js?v=1.7.6",
+  "./js/training.js": "./js/training.js?v=1.7.6",
+  "./js/upload-media.js": "./js/upload-media.js?v=1.7.6"
 }}
 </script>
-<script type="module" src="js/app.js?v=1.7.5"></script>
+<script type="module" src="js/app.js?v=1.7.6"></script>
 <!-- version:end -->
 </head>
 <body>
@@ -554,7 +555,7 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
   <a class="mark" href="#home" aria-label="Ace.Tennis home">
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#D8F23A" stroke="#1B2A05" stroke-width="1.5"/><path d="M4.5 5.5c4 3 4 12 0 15M21.5 5.5c-4 3-4 12 0 15" fill="none" stroke="#fff" stroke-width="2"/></svg>
     Ace.Tennis</a>
-  <span class="app-ver" title="App version">v1.7.5</span>
+  <span class="app-ver" title="App version">v1.7.6</span>
 </div></header>
 
 <main class="wrap">
@@ -717,7 +718,7 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
       <span class="rec-safety" id="recSafety"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.4-7-10V5l7-2 7 2v6c0 5.6-7 10-7 10z"/><path d="M9 12l2 2 4-4"/></svg><span>Warmed up? Stop if anything hurts.</span></span></p>
     <!-- Status pill: a polite live region; the details button and Try again are siblings. -->
     <div class="pill" id="recPill" role="status" aria-live="polite" aria-atomic="true" data-s="" hidden>
-      <button type="button" class="pill-info" id="recPillInfo" aria-haspopup="dialog"><span class="pill-ic" aria-hidden="true"><svg class="i-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8 11h8M9.5 21l2.5-6 2.5 6"/><path d="M3 3l18 18" stroke-width="2.6"/></g></svg><svg class="i-wait" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></g></svg><svg class="i-on" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="pill-t" id="recPillText">Loading tracking…</span></button>
+      <button type="button" class="pill-info" id="recPillInfo" aria-haspopup="dialog"><span class="pill-ic" aria-hidden="true"><svg class="i-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8 11h8M9.5 21l2.5-6 2.5 6"/><path d="M3 3l18 18" stroke-width="2.6"/></g></svg><svg class="i-none" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="7.6" r="1.7"/><path d="M12 10v4.6M9.2 12h5.6M10.2 18.4l1.8-3.8 1.8 3.8"/></g></svg><svg class="i-wait" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></g></svg><svg class="i-on" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="pill-t" id="recPillText">Loading tracking…</span></button>
       <button type="button" class="pill-retry" id="recPillRetry" hidden><span>Try again</span></button>
     </div>
     <div class="cam-msg"><p class="cam-status" id="recStatus" role="status" hidden></p><button class="btn btn-quiet" type="button" id="recRetry" hidden>Try again</button></div>

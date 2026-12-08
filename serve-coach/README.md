@@ -334,3 +334,10 @@ The app built in Lovable (*Ace.Tennis*, `court-motion-guide`, its `public/serve-
 - **Safety:** *Warmed up? Stop if anything hurts.* is always visible under the *Practice · time* label. The first-launch card (#26) is unchanged.
 - **Contrast:** every text on video has its own dark backing (white on it is at least 11.9:1 even over a white picture); pill text 15.7:1, Try again 8.2:1.
 - Tests: `tests/lifecycle_test.py`: 52 checks.
+
+## "Not tracking you" pill state (v1.7.6, 8 Dec 2026)
+
+- **Founder decision:** when body tracking runs but nobody is in the picture, the Record pill says *Not tracking you* (v1.7.4 wording), not *Tracking you*. Own icon (the person inside camera-frame corners, no slash, dark amber), stays full size, no *Try again* (tracking works). Its details sheet says *Tracking is on, but it can't see you. Step into the picture so your whole body shows, from head to feet.*
+- **Signal and switching** (`preview.js`): same person signal as v1.7.4: someone is there when at least 5 body points score 0.3 or more. After loading, the pill stays on *Loading tracking…* until the first frame decides. Later switches between *Tracking you* and *Not tracking you* only happen once the new answer has held for 1 s, so short drop-outs during a serve don't make it flicker. Only *Tracking you* shrinks to its icon after 3 s.
+- **Tracking off vs empty picture:** the 6 s rule now looks at processed frames, with or without a person. An empty picture keeps frames coming, so it shows *Not tracking you*. Only when no frames are processed for 6 s does the pill go to *Tracking off*.
+- **Tests:** `tests/lifecycle_test.py`: 63 checks, including the new state with stand-in tracking libraries. The test server now uses a free port, so an old server on 8765 can't serve it stale files.
