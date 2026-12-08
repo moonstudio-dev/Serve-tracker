@@ -10,7 +10,11 @@ record button is an icon-only shutter whose name is the hidden #recBtnL text; cl
 into the "This practice" sheet (#recSheet, same #recClips list).
 v1.7.6: fourth pill state "Not tracking you" (tracking runs, nobody in the picture). Checked
 with stand-in tracking libraries (section 15). The test server now uses a free port, so an old
-server left on 8765 can't serve stale files to it."""
+server left on 8765 can't serve stale files to it.
+v1.7.7 (#31-#34): Try again keeps "Loading tracking…" for >= 1 s and says when it failed again;
+off pill text "Tracking off · you can still record" (two lines); labelled chips with a swap hint,
+a confirmation for every change, timer locked while recording; "Checking tracking…" after 2 s
+without processed frames (stand-in tracking, section 15)."""
 import subprocess, sys, time, json, socket, pathlib
 from playwright.sync_api import sync_playwright
 
@@ -23,12 +27,21 @@ time.sleep(1)
 assert srv.poll() is None, "test server could not start"
 URL = f"http://127.0.0.1:{PORT}/serve-coach/"
 results, errors = [], []
+def contrast(a, b):
+    """WCAG contrast of two CSS 'rgb(...)' colours."""
+    def L(c):
+        v = [int(float(x)) / 255 for x in c[c.index("(")+1:-1].split(",")[:3]]
+        v = [x/12.92 if x <= .03928 else ((x+.055)/1.055)**2.4 for x in v]
+        return .2126*v[0] + .7152*v[1] + .0722*v[2]
+    hi, lo = sorted((L(a), L(b)), reverse=True)
+    return (hi + .05) / (lo + .05)
 def check(name, ok, detail=""):
     results.append((name, bool(ok), detail)); print(("PASS " if ok else "FAIL ") + name, detail)
 
 SAFETY_TEXT = ("Warm up first: easy shoulder, arm and leg movements. Stop if you feel pain. Check your court "
                "area is clear, and keep your phone and tripod out of the way of your swing.")
 SETUP_LINE = "Warmed up? Stop if anything hurts."
+OFF = "Tracking off · you can still record"   # v1.7.7 #32, founder-approved pill text
 
 try:
     with sync_playwright() as p:
@@ -65,8 +78,8 @@ try:
         badge = page.text_content(".app-ver"); ver = page.get_attribute("html", "data-version")
         check("badge matches build", badge == "v" + ver, f"{badge} / {ver}")
         src_html = open(ROOT + "/serve-coach/index.html", encoding="utf-8").read()
-        check("v1.7.6: version is 1.7.6 (badge, build, module URLs), served from this checkout",
-              ver == "1.7.6" and badge == "v1.7.6" and "?v=1.7.6" in src_html and "?v=1.7.5" not in src_html
+        check("v1.7.7: version is 1.7.7 (badge, build, module URLs), served from this checkout",
+              ver == "1.7.7" and badge == "v1.7.7" and "?v=1.7.7" in src_html and "?v=1.7.6" not in src_html
               and f'data-version="{ver}"' in src_html, f"{badge} / {ver}")
 
         # Set up a practice with camera setup confirmed, then open Record
@@ -81,7 +94,7 @@ try:
 
         # 2. Tracking failed -> camera on, honest status, record button enabled
         track = page.text_content("#recPillText")
-        check("status pill says Tracking off", track == "Tracking off" and page.is_visible("#recPill")
+        check("status pill says 'Tracking off · you can still record'", track == OFF and page.is_visible("#recPill")
               and page.get_attribute("#recPill", "data-s") == "off", repr(track))
         check("Start recording enabled without tracking", not page.is_disabled("#recBtn")
               and page.text_content("#recBtn") == "Start recording", page.text_content("#recBtn"))
@@ -93,10 +106,12 @@ try:
         r = page.evaluate("""() => ({name: document.getElementById('recBtnL').textContent,
             badge: !document.getElementById('recBadge').hidden && document.getElementById('recBadge').textContent,
             sideLocked: document.getElementById('recSideChip').disabled,
+            timerLocked: document.getElementById('recTimerChip').disabled,
             pill: !document.getElementById('recPill').hidden && document.getElementById('recPillText').textContent})""")
         check("v1.7.5 recording: 'Stop recording', elapsed time, side locked, pill visible",
               r["name"] == "Stop recording" and (r["badge"] or "").startswith("REC 0:0") and r["sideLocked"]
-              and r["pill"] == "Tracking off", json.dumps(r))
+              and r["pill"] == OFF, json.dumps(r))
+        check("v1.7.7 #33 timer chip locked while recording (like side and tripod)", r["timerLocked"], json.dumps(r))
         page.click("#recBtn"); page.wait_for_timeout(3000)
         clips = page.evaluate("""async () => { const s = await import('./js/store.js');
             const a = await s.getActiveSession(); return (await s.getSessionClips(a.id)).map(c=>({status:c.status, tracking:c.poses&&c.poses.tracking, frames:c.poses&&c.poses.frames, bytes:c.video&&c.video.bytes})) }""")
@@ -262,7 +277,7 @@ try:
         t1, e1 = tracking_error("?notracking=true")
         check("#22 only notracking=1 switches it on", "notracking" not in (e1 or ""), repr(e1))
         t2, e2 = tracking_error("?notracking=1")
-        check("#22 ?notracking=1 forces the Tracking off pill", t2 == "Tracking off"
+        check("#22 ?notracking=1 forces the Tracking off pill", t2 == OFF
               and "notracking=1" in (e2 or ""), f"{t2!r} / {e2!r}")
         check("#22 recording still possible with the flag", not page.is_disabled("#recBtn"), page.text_content("#recBtn"))
 
@@ -287,6 +302,45 @@ try:
         sizes = page.evaluate("""() => ['recPillInfo','recPillRetry','recSideChip','recPosChip','recTimerChip','recBtn','recClipsBtn']
             .map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [id, Math.round(r.width), Math.round(r.height)] })""")
         check("v1.7.5 tap targets >= 44px", all(w >= 44 and h >= 44 for _, w, h in sizes), json.dumps(sizes))
+        # v1.7.7 #32: off pill text fits at 390 px on two lines, AA contrast, same text read out.
+        r = page.evaluate("""() => { const p = document.getElementById('recPill'), pr = p.getBoundingClientRect();
+            const t = document.getElementById('recPillText'), sub = t.querySelector('.pill-sub');
+            const rg = document.createRange(); rg.selectNodeContents(t.firstChild); const m = rg.getBoundingClientRect();
+            const sb = sub ? sub.getBoundingClientRect() : null, rt = document.getElementById('recPillRetry').getBoundingClientRect();
+            return {left: pr.left, right: pr.right, vw: innerWidth, main: t.firstChild.textContent, sub: sub && sub.textContent,
+                    twoLines: !!sb && sb.top >= m.bottom - 1, inPill: !!sb && sb.right <= rt.left + 8 && sb.bottom <= pr.bottom,
+                    clipped: [p, document.getElementById('recPillInfo'), t].some(e => e.scrollWidth > e.clientWidth + 1),
+                    colMain: getComputedStyle(t).color, colSub: sub && getComputedStyle(sub).color, bg: getComputedStyle(p).backgroundColor} }""")
+        check("v1.7.7 #32 off pill fits at 390 px, nothing clipped, 'you can still record' on its own line",
+              r["left"] >= 0 and r["right"] <= r["vw"] and not r["clipped"] and r["twoLines"] and r["inPill"]
+              and r["main"] == "Tracking off" and r["sub"] == "you can still record", json.dumps(r))
+        cm, cs = contrast(r["colMain"], r["bg"]), contrast(r["colSub"] or "rgb(255,255,255)", r["bg"])
+        check("v1.7.7 #32 pill text contrast >= 4.5:1 (both lines)", cm >= 4.5 and cs >= 4.5, f"{cm:.1f} / {cs:.1f}")
+        check("v1.7.7 #32 screen-reader name of the pill is the full approved text",
+              page.get_by_role("button", name=OFF, exact=True).count() == 1
+              and page.get_by_role("button", name="Try again", exact=True).count() >= 1)
+        # v1.7.7 #33: visible labels, swap hint instead of a menu caret, a confirmation for every change.
+        r = page.evaluate("""() => { const ids = ['recSideChip','recPosChip','recTimerChip'];
+            return {labels: ids.map(id => document.querySelector('#' + id + ' .chip-k').textContent),
+                    values: [document.getElementById('recSideV').textContent, document.getElementById('recPosV').textContent, document.getElementById('recTimerV').textContent],
+                    caret: document.getElementById('record').textContent.includes('▾'), swaps: document.querySelectorAll('#record .chip-swap').length,
+                    fit: ids.concat('recClipsBtn').every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth }),
+                    clipped: [...document.querySelectorAll('#record .chip-v')].some(e => e.scrollWidth > e.clientWidth + 1)} }""")
+        check("v1.7.7 #33 chips show visible labels and a swap hint (no ▾), fit at 390 px",
+              r["labels"] == ["Court ·", "Tripod ·", "Timer ·"] and r["values"] == ["Deuce", "Behind", "Off"]
+              and not r["caret"] and r["swaps"] == 3 and r["fit"] and not r["clipped"], json.dumps(r))
+        conf = {}
+        page.click("#recSideChip"); conf["side"] = page.text_content("#recMsg"); conf["sideName"] = page.get_by_role("button", name="Court side: Ad", exact=True).count()
+        page.click("#recSideChip"); conf["sideBack"] = page.text_content("#recMsg")
+        page.click("#recPosChip"); conf["pos"] = page.text_content("#recMsg")
+        page.click("#recPosChip"); conf["posBack"] = page.text_content("#recMsg")
+        page.click("#recTimerChip"); conf["timer"] = page.text_content("#recMsg")
+        page.click("#recTimerChip"); page.click("#recTimerChip"); conf["timerOff"] = page.text_content("#recMsg")
+        conf["kind"] = page.get_attribute("#recMsg", "data-kind")
+        check("v1.7.7 #33 every chip change confirms in the message line (side, tripod, timer)",
+              conf["side"].startswith("Court side set to Ad") and conf["sideName"] == 1 and conf["sideBack"].startswith("Court side set to Deuce")
+              and conf["pos"].startswith("Tripod position set to Side") and conf["posBack"].startswith("Tripod position set to Behind")
+              and conf["timer"].startswith("Timer set to 3 s") and conf["timerOff"].startswith("Timer off") and conf["kind"] == "ok", json.dumps(conf))
         names = {n: page.get_by_role("button", name=n, exact=True).count() for n in
                  ["Court side: Deuce", "Tripod: Behind", "Timer: off", "Start recording"]}
         page.click("#recTimerChip")
@@ -294,7 +348,7 @@ try:
         page.click("#recTimerChip"); page.click("#recTimerChip")   # 5s, then back to Off
         names["back to Timer: off"] = page.get_by_role("button", name="Timer: off", exact=True).count()
         check("v1.7.5 screen-reader names for chips, timer and record button", all(v == 1 for v in names.values())
-              and page.evaluate("() => [...document.querySelectorAll('.chip-caret')].every(c => c.getAttribute('aria-hidden') === 'true')"),
+              and page.evaluate("() => [...document.querySelectorAll('.chip-swap')].every(c => c.getAttribute('aria-hidden') === 'true')"),
               json.dumps(names))
         page.click("#recTimerChip")                                # timer 3s: countdown, then tap to cancel
         n_before = page.evaluate("""async () => { const s = await import('./js/store.js');
@@ -316,9 +370,25 @@ try:
               and "couldn’t load" in txt and "You can still record" in txt and "Try again" in txt, repr(txt))
         page.click("#recInfoClose"); page.wait_for_timeout(200)
         check("v1.7.5 details sheet closes", not page.is_visible("#recInfo"))
-        page.click("#recPillRetry"); page.wait_for_timeout(1500)
+        page.evaluate("""() => { window.__tl = []; const t0 = performance.now(), t = document.getElementById('recPillText');
+            window.__tlObs = new MutationObserver(() => window.__tl.push([Math.round(performance.now() - t0), t.textContent]));
+            window.__tlObs.observe(t, {childList: true, characterData: true, subtree: true}); }""")
+        page.click("#recPillRetry"); page.wait_for_timeout(500)
+        mid = {"text": page.text_content("#recPillText"), "retry": page.is_visible("#recPillRetry")}
+        page.wait_for_timeout(1000)
+        tl = page.evaluate("() => { window.__tlObs.disconnect(); return window.__tl }")
         check("v1.7.5 Try again reloads tracking, ends back on Tracking off with the flag",
-              page.text_content("#recPillText") == "Tracking off" and not page.is_visible("#recInfo"), page.text_content("#recPillText"))
+              page.text_content("#recPillText") == OFF and not page.is_visible("#recInfo"), page.text_content("#recPillText"))
+        t_load = next((ms for ms, x in tl if x == "Loading tracking…"), None); t_off = next((ms for ms, x in tl if x == OFF), None)
+        check("v1.7.7 #31 Try again: 'Loading tracking…' shows for >= 1 s even though it fails at once",
+              mid["text"] == "Loading tracking…" and not mid["retry"] and t_load is not None and t_off is not None
+              and t_off - t_load >= 900, json.dumps({"mid": mid, "timeline": tl}))
+        m = page.text_content("#recMsg") or ""
+        page.click("#recPillInfo"); page.wait_for_timeout(300); txt = page.text_content("#recInfoText") or ""
+        page.click("#recInfoClose"); page.wait_for_timeout(200)
+        check("v1.7.7 #31 failed Try again is reported: message line and details sheet say it tried",
+              m.startswith("Tried again: tracking still couldn’t load") and "Last tried at" in txt
+              and page.text_content("#recInfoH") == "Tracking off", json.dumps({"msg": m, "sheet": txt}))
         page.click("#recClipsBtn"); page.wait_for_timeout(300)
         check("v1.7.5 clip count opens 'This practice' with the clip list and End practice",
               page.is_visible("#recSheet") and page.is_visible("#recEnd") and page.locator("#recClips li").count() >= 1)
@@ -358,7 +428,8 @@ try:
         TF = "window.tf={setBackend:async()=>true,ready:async()=>{},env:()=>({getBool:()=>true}),getBackend:()=>'webgl'};"
         PD = """window.poseDetection={SupportedModels:{MoveNet:'m'},movenet:{modelType:{SINGLEPOSE_LIGHTNING:'l'}},
           createDetector: async () => ({reset(){}, estimatePoses: async (v) => {
-            if (window.__stall) return new Promise(()=>{}); await new Promise(r=>setTimeout(r,30));
+            if (window.__stall) await new Promise(r => { const i = setInterval(() => { if (!window.__stall) { clearInterval(i); r(); } }, 20) });
+            await new Promise(r=>setTimeout(r,30));
             if (window.__nobody) return [];
             return [{score:.9, keypoints: Array.from({length:17},(_,i)=>({x:v.videoWidth/2+i,y:20+i*20,score:.9}))}] }})};"""
         def cdn(route):
@@ -382,7 +453,7 @@ try:
         t.goto(URL + "#record"); t.reload()
         PILL = """() => { const p = document.getElementById('recPill'), ic = s => getComputedStyle(p.querySelector(s)).display !== 'none';
             return {s: p.dataset.s, text: document.getElementById('recPillText').textContent, mini: p.classList.contains('mini'),
-                    retry: !document.getElementById('recPillRetry').hidden, iNone: ic('.i-none'), iOff: ic('.i-off'),
+                    retry: !document.getElementById('recPillRetry').hidden, iNone: ic('.i-none'), iOff: ic('.i-off'), check: p.classList.contains('checking'),
                     bg: getComputedStyle(p.querySelector('.pill-ic')).backgroundColor, said: window.__said.slice()} }"""
         for _ in range(40):
             t.wait_for_timeout(250)
@@ -422,10 +493,24 @@ try:
         r4 = t.evaluate(PILL)
         check("v1.7.6 person back: 'Tracking you'; short drop-outs (< 1 s) don't change the pill",
               r4["s"] == "on" and len(r4["said"]) == n1, json.dumps(r4))
+        # v1.7.7 #34: frames stop: tick kept for ~2 s, then dimmed "Checking tracking…"; frames back: at once.
+        t.evaluate("() => { window.__stall = true }"); t.wait_for_timeout(1200); c1 = t.evaluate(PILL)
+        t.wait_for_timeout(1500); c2 = t.evaluate(PILL)
+        c2["name"] = t.get_by_role("button", name="Checking tracking…", exact=True).count()
+        t.evaluate("() => { window.__stall = false }"); t.wait_for_timeout(300); c3 = t.evaluate(PILL)
+        check("v1.7.7 #34 no frames for 1.2 s: still 'Tracking you'", c1["s"] == "on" and not c1["check"]
+              and c1["text"] == "Tracking you", json.dumps(c1))
+        check("v1.7.7 #34 no frames for 2.7 s: greyed tick, name 'Checking tracking…', not off yet", c2["s"] == "on"
+              and c2["check"] and c2["text"] == "Checking tracking…" and c2["name"] == 1 and not c2["retry"]
+              and c2["bg"] == "rgb(107, 122, 144)", json.dumps(c2))
+        check("v1.7.7 #34 frames resume: straight back to 'Tracking you'", c3["s"] == "on" and not c3["check"]
+              and c3["text"] == "Tracking you", json.dumps(c3))
+        t.wait_for_timeout(1500)
         t.evaluate("() => { window.__stall = true }"); t.wait_for_timeout(8000)
         r5 = t.evaluate(PILL)
         check("v1.7.6 tracking stalled (no frames for 6 s): 'Tracking off' with Try again", r5["s"] == "off"
-              and r5["text"] == "Tracking off" and r5["retry"] and r5["iOff"] and not r5["iNone"], json.dumps(r5))
+              and r5["text"] == OFF and r5["retry"] and r5["iOff"] and not r5["iNone"] and not r5["check"]
+              and r5["said"][-1] == OFF, json.dumps(r5))
         ctx3.close()
 
         check("no page errors", not errors, json.dumps(errors[:5]))

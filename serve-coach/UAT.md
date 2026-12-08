@@ -20,18 +20,18 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 ### 1. First practice, Behind position
 1. Home › **Start a practice**. Choose **Both**, target **10**. Start practice.
 2. Camera setup: choose your hand and **Behind**. Follow steps 2–5 (tripod 3–4 m behind you, hip height, phone upright). Note the distance you actually used.
-3. On Record, check **Court side** = Deuce, **Tripod position** = Behind.
+3. On Record, check the chips read **Court · Deuce** and **Tripod · Behind** (v1.7.7: labelled chips with a ⇄ swap hint; a tap swaps the value and shows a confirmation such as *Court side set to Ad*).
 
 **Expected:** setup only asks for the side once (in Practice setup); the Record screen shows the plan and your choices.
 
 ### 2. Record and switch sides
 1. Record one Deuce clip of about 5 serves. Stop and save.
-2. Switch Court side to **Ad**, record about 5 serves, save.
+2. Tap the **Court** chip so it reads **Court · Ad** (confirmation message appears), record about 5 serves, save.
 
-**Expected:** each clip appears under *This practice* with the right side; the plan line shows clips per side. Side and tripod buttons can't be changed while recording.
+**Expected:** each clip appears under *This practice* with the right side; the plan line shows clips per side. The Court, Tripod and Timer chips can't be changed while recording.
 
 ### 3. Move the tripod to Side
-1. Move the tripod beside you. On Record, change **Tripod position** to **Side** (confirmation message appears).
+1. Move the tripod beside you. On Record, tap the **Tripod** chip so it reads **Tripod · Side** (confirmation message appears).
 2. Record a clip and save.
 
 **Expected:** the new clip is labelled *Tripod Side*; earlier clips stay *Behind*.
@@ -65,14 +65,14 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 1. Open `https://moonstudio-dev.github.io/Serve-tracker/serve-coach/?notracking=1` (add `&debug=1` to see *error Tracking turned off for testing* in the debug panel). The flag must be exactly `notracking=1`. It is for testing only: it makes body tracking fail to load as if the tracking server were unreachable, and changes nothing else.
 2. Go to Record (start or continue a practice). Wait for the message that body tracking couldn't load.
 3. Record a short clip and save it. Open it in Replay.
-4. Tap *Try again*: with the flag on, tracking fails again (as if still offline), and the camera keeps running.
+4. Tap *Try again*: with the flag on, tracking fails again (as if still offline), and the camera keeps running. v1.7.7: the pill shows *Loading tracking…* for about a second, then a message says *Tried again: tracking still couldn't load…*, and the details sheet says when it last tried.
 5. **Afterwards, open the normal URL without `?notracking=1`** (the flag only lasts while it is in the address).
 
 **Option B — real connection loss (Android, or iPhone if the page is already open):**
 1. Open the app, then switch on flight mode (keep Wi‑Fi off) before going to Record for the first time, so body tracking can't download.
 2. Wait for the message that body tracking couldn't load.
 
-**Expected:** the pill on the video reads *Tracking off* with a separate *Try again* button (v1.7.5; earlier versions said *Camera on · Tracking off*), and the record button works. Tapping the pill (not Try again) opens a short explanation. The saved clip is labelled *No movement data* and replays without a skeleton. Option B only: turn the connection back on and tap *Try again*: tracking starts without the camera restarting.
+**Expected:** the pill on the video reads *Tracking off · you can still record* (v1.7.7: *Tracking off* in bold, *you can still record* smaller underneath; VoiceOver reads the whole sentence) with a separate *Try again* button (v1.7.5–v1.7.6 said only *Tracking off*; earlier versions *Camera on · Tracking off*), and the record button works. Tapping the pill (not Try again) opens a short explanation. The saved clip is labelled *No movement data* and replays without a skeleton. Option B only: turn the connection back on and tap *Try again*: tracking starts without the camera restarting.
 
 ### 8. Replay with skeleton
 1. Progress › Video recordings › open several clips (Behind, Side, Front).
