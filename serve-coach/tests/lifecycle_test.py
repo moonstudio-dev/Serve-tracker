@@ -1,6 +1,8 @@
 """Run from the repo root: python3 serve-coach/tests/lifecycle_test.py .
 Headless check of v1.7.3 fixes: badge, record-without-tracking, start/stop race,
-discard on reload, crash recovery, and the Web Lock guard. Tracking CDN is blocked on purpose."""
+discard on reload, crash recovery, and the Web Lock guard. Tracking CDN is blocked on purpose.
+v1.7.4: ?notracking=1 test flag (#22), cut-off message instead of "Recording error" (#21),
+resume banners count only kept clips (#23)."""
 import subprocess, sys, time, json
 from playwright.sync_api import sync_playwright
 
@@ -116,6 +118,104 @@ try:
         page.wait_for_timeout(6000)
         cam = page.evaluate("() => { const v=document.getElementById('recVideo'); return !!(v.srcObject && v.srcObject.getVideoTracks().some(t=>t.readyState==='live')) }")
         check("camera still on after quick app switch", cam and not page.is_disabled("#recBtn"), page.text_content("#recBtn"))
+
+        # 9. #21 Save fails while the app is in the background (iPhone: browser closed and the
+        #    database connection lost): no "Recording error", clear cut-off message, nothing left.
+        saved_before = page.evaluate("""async () => { const s = await import('./js/store.js');
+            return (await s.getKeptClips((await s.getActiveSession()).id)).length }""")
+        page.click("#recBtn"); page.wait_for_timeout(4000)
+        page.evaluate("""() => { const orig = IDBDatabase.prototype.transaction;
+            window.__origTx = orig; window.__failSave = true;
+            IDBDatabase.prototype.transaction = function (stores, mode) {
+              if (window.__failSave && mode === 'readwrite' && Array.isArray(stores) && stores.join() === 'clips,sessions')
+                throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again', 'UnknownError');
+              return orig.apply(this, arguments); };
+            window.__h = true; document.dispatchEvent(new Event('visibilitychange')); }""")
+        page.wait_for_timeout(6000)
+        page.evaluate("""() => { window.__failSave = false; IDBDatabase.prototype.transaction = window.__origTx;
+            window.__h = false; document.dispatchEvent(new Event('visibilitychange')); }""")
+        page.wait_for_timeout(4000)
+        msg = page.text_content("#recMsg") or ""
+        r = page.evaluate("""async () => { const s = await import('./js/store.js'); const a = await s.getActiveSession();
+            const all = await s.getSessionClips(a.id);
+            return {kept: all.filter(c=>c.status!=='recording').length, recording: all.filter(c=>c.status==='recording').length} }""")
+        check("#21 failed save after interruption: cut-off message, not 'Recording error'",
+              "cut off" in msg and "record it again" in msg and "Recording error" not in msg, repr(msg))
+        check("#21 failed save: cut-off clip removed, saved clips intact",
+              r["recording"] == 0 and r["kept"] == saved_before, json.dumps(r))
+        check("#21 camera back and ready after failed save", not page.is_disabled("#recBtn"), page.text_content("#recBtn"))
+
+        # 10. #21 Recorder errors: ignored while already stopping (interruption side effect);
+        #     a genuine error while recording keeps the clip as interrupted with a plain reason.
+        r = page.evaluate("""async () => {
+          const {PracticeSession} = await import('./js/session.js');
+          const s = await import('./js/store.js');
+          const v = document.getElementById('recVideo');
+          const meta = {side:'ad', tripodPosition:'behind', camera:{}, width:v.videoWidth, height:v.videoHeight, tracking:false};
+          const out = {};
+          let ps = new PracticeSession(); ps.use(await s.getActiveSession());
+          let ev = []; ps.on((t, d) => ev.push(t === 'interrupted' ? t + ':' + d : t));
+          await ps.startClip(v.srcObject, meta); await new Promise(r=>setTimeout(r,2500));
+          const stopping = ps.stopClip('stopped');
+          ps.rec && ps.rec.mr && ps.rec.mr.onerror(new Event('error'));
+          const a = await stopping;
+          out.duringStop = {events: ev, status: a && a.status};
+          ps = new PracticeSession(); ps.use(await s.getActiveSession());
+          ev = []; ps.on((t, d) => ev.push(t === 'interrupted' ? t + ':' + d : t));
+          let savedClip = null; ps.on((t, d) => { if (t === 'clip-saved') savedClip = d; });
+          await ps.startClip(v.srcObject, meta); await new Promise(r=>setTimeout(r,2500));
+          ps.rec.mr.onerror({error: new DOMException('encoder failed', 'UnknownError')});
+          await new Promise(r=>setTimeout(r,5000));
+          out.whileRecording = {events: ev, status: savedClip && savedClip.status, reason: savedClip && savedClip.stopReason, state: ps.state};
+          return out; }""")
+        d, w = r["duringStop"], r["whileRecording"]
+        check("#21 recorder error during stop is not reported", d["status"] == "saved" and "error" not in d["events"]
+              and not any(e.startswith("interrupted") for e in d["events"]), json.dumps(d))
+        check("#21 recorder error while recording: clip kept as interrupted", w["status"] == "interrupted"
+              and "interrupted:recorder error" in w["events"] and w["state"] == "idle", json.dumps(w))
+        src = open(ROOT + "/serve-coach/js/record.js", encoding="utf-8").read()
+        check("#21 no generic 'Recording error' text left on Record", "Recording error" not in src)
+
+        # 11. #23 Resume banner counts only kept clips, not one still marked 'recording'
+        #     (the cut-off clip before recovery removes it; held by another tab here, so the
+        #     race the iPhone hit is reproduced deterministically).
+        kept = page.evaluate("""async () => { const s = await import('./js/store.js');
+            return (await s.getKeptClips((await s.getActiveSession()).id)).length }""")
+        p2 = ctx.new_page(); p2.goto(URL); p2.wait_for_timeout(1500)
+        p2.evaluate("""async () => { const s = await import('./js/store.js'); const a = await s.getActiveSession();
+            const c = await s.createClip(a.id, {side:'ad', video:{}, poses:{}});
+            navigator.locks.request('ace-clip-' + c.id, () => new Promise(() => {})); }""")
+        p2.goto(URL + "#home")  # keep the lock: re-request it after navigation
+        p2.wait_for_timeout(500)
+        p2.evaluate("""async () => { const s = await import('./js/store.js'); const a = await s.getActiveSession();
+            const c = (await s.getSessionClips(a.id)).find(x => x.status === 'recording');
+            navigator.locks.request('ace-clip-' + c.id, () => new Promise(() => {})); }""")
+        page.reload(); page.wait_for_timeout(5000)
+        banner = page.text_content("#recResumeText") or ""
+        want = f"with {kept} clip{'' if kept == 1 else 's'}."
+        check("#23 Record resume banner excludes the unfinished clip", page.is_visible("#recResume") and want in banner,
+              f"{banner!r} (kept={kept})")
+        page.evaluate("async () => { const s = await import('./js/store.js'); s.prefs.set(s.KEYS.profile, {hand: 'R'}); }")
+        page.goto(URL + "#practice"); page.wait_for_timeout(1500)
+        ptext = page.text_content("#pResumeText") or ""
+        check("#23 Practice setup banner excludes the unfinished clip", want in ptext, repr(ptext))
+        p2.close(); page.wait_for_timeout(500)
+        n = page.evaluate("async () => (await import('./js/store.js')).recoverUnfinishedClips()")
+        check("#23 unfinished clip removed once its tab is gone", n == 1, str(n))
+
+        # 12. #22 Test-only ?notracking=1 forces "Tracking off"; off by default and for other values
+        def tracking_error(q):
+            page.goto(URL + q + "#record"); page.wait_for_timeout(6000)
+            if page.is_visible("#recContinue"): page.click("#recContinue"); page.wait_for_timeout(3000)
+            return page.text_content("#recTrack"), page.evaluate("async () => (await import('./js/pose.js')).getPoseInfo().lastError")
+        t0, e0 = tracking_error("")
+        check("#22 flag off by default", "notracking" not in (e0 or ""), repr(e0))
+        t1, e1 = tracking_error("?notracking=true")
+        check("#22 only notracking=1 switches it on", "notracking" not in (e1 or ""), repr(e1))
+        t2, e2 = tracking_error("?notracking=1")
+        check("#22 ?notracking=1 forces Camera on · Tracking off", t2 == "Camera on · Tracking off"
+              and "notracking=1" in (e2 or ""), f"{t2!r} / {e2!r}")
+        check("#22 recording still possible with the flag", not page.is_disabled("#recBtn"), page.text_content("#recBtn"))
 
         check("no page errors", not errors, json.dumps(errors[:5]))
         b.close()

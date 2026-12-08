@@ -45,18 +45,27 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 2. Start a clip, switch to another app for 10 seconds, come back.
 3. (If possible) start a clip and take a phone call.
 
-**Expected:** each time the clip is saved and marked *interrupted*, with a message on return. You can record again straight away (after a call the camera comes back within a few seconds).
+**Expected:** each time the clip is saved and marked *interrupted*, with a message on return. You can record again straight away (after a call the camera comes back within a few seconds). If the phone couldn't finish saving the clip (v1.7.4 and later), the message says *Your last clip was cut off before it could be saved, so it wasn't kept. Please record it again.* You should never see a bare *Recording error*.
 
 ### 7. Close and reopen
-1. Start a clip and close the browser tab (or swipe the browser away). Reopen the URL.
+1. Record and save 2 clips. Start a 3rd clip and close the browser tab (or swipe the browser away). Reopen the URL.
+2. Repeat, but reload the page mid-clip instead of closing the browser.
 
-**Expected (v1.7.3 and later):** you're offered *Continue practice*. The clip you were recording is **not** kept. On Record a message says it was cut off and asks you to record it again. Clips saved earlier in the practice are all still there.
+**Expected (v1.7.4 and later):** you're offered *Continue practice*, and the banner counts **only the clips you saved** (here *2 clips*, not 3). The clip you were recording is **not** kept. On Record a message says it was cut off and asks you to record it again (never *Recording error*). Clips saved earlier in the practice are all still there.
 
 ### 7b. Tracking can't load
+**Option A — test flag (v1.7.4 and later, recommended on iPhone, where Safari won't open the page offline):**
+1. Open `https://moonstudio-dev.github.io/Serve-tracker/serve-coach/?notracking=1` (add `&debug=1` to see *error Tracking turned off for testing* in the debug panel). The flag must be exactly `notracking=1`. It is for testing only: it makes body tracking fail to load as if the tracking server were unreachable, and changes nothing else.
+2. Go to Record (start or continue a practice). Wait for the message that body tracking couldn't load.
+3. Record a short clip and save it. Open it in Replay.
+4. Tap *Try again*: with the flag on, tracking fails again (as if still offline), and the camera keeps running.
+5. **Afterwards, open the normal URL without `?notracking=1`** (the flag only lasts while it is in the address).
+
+**Option B — real connection loss (Android, or iPhone if the page is already open):**
 1. Open the app, then switch on flight mode (keep Wi‑Fi off) before going to Record for the first time, so body tracking can't download.
 2. Wait for the message that body tracking couldn't load.
 
-**Expected:** the status reads *Camera on · Tracking off* and **Start recording** works. The saved clip is labelled *No movement data* and replays without a skeleton. Turn the connection back on and tap *Try again*: tracking starts without the camera restarting.
+**Expected:** the status reads *Camera on · Tracking off* and **Start recording** works. The saved clip is labelled *No movement data* and replays without a skeleton. Option B only: turn the connection back on and tap *Try again*: tracking starts without the camera restarting.
 
 ### 8. Replay with skeleton
 1. Progress › Video recordings › open several clips (Behind, Side, Front).

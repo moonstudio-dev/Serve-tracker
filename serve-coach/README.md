@@ -317,3 +317,10 @@ The app built in Lovable (*Ace.Tennis*, `court-motion-guide`, its `public/serve-
 - Lovable's own test suite: 17 files, 113 tests pass (vitest, jsdom).
 - Regression: five-step journey, recording, interruptions, crash recovery, deletion, replay sync, slow motion, mirror, Progress; stress tests (rapid camera switching, camera taken mid-clip, browser never confirming stop, storage full) pass. Tests now switch the countdown off.
 - No API keys and no calls to outside servers other than the existing tracking libraries, model and fonts.
+
+## UAT fixes #21–#23 (v1.7.4, 8 Dec 2026)
+
+- **#22 test flag `?notracking=1`** (test only): body tracking fails to load as if the tracking server were unreachable (`pose.js`, `loadMoveNet`), so UAT 7b can be run on an iPhone, where Safari won't open the page offline. Off unless the URL contains exactly `notracking=1`; nothing else changes; *Try again* keeps failing while the flag is on. With `?debug=1` the debug panel shows `error Tracking turned off for testing (?notracking=1)`.
+- **#21 cut-off message instead of "Recording error":** a recorder error that arrives while a clip is already being stopped or discarded (app backgrounded, browser closed, reload) is no longer reported. If the final save fails after an interruption, the clip is removed and Record says *Your last clip was cut off before it could be saved, so it wasn't kept. Please record it again.* (v1.7.3 said *Recording error. The clip was stopped and saved.* although the clip was then deleted on the next launch.) A genuine recorder failure while recording keeps the clip as *interrupted* with a plain message. The database connection is reopened if the browser closes it (iPhone in the background).
+- **#23 banner count:** the *unfinished practice … N clips* banners (Record and Practice setup) and the *Practice ended* summary count only kept clips (`store.getKeptClips`). The clip cut off by a reload is still marked *recording* until start-up recovery removes it, and was counted.
+- Tests: `tests/lifecycle_test.py` (headless Chrome) covers all three: 28 checks.

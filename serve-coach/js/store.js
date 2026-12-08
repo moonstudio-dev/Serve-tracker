@@ -133,6 +133,13 @@ function db() {
           d.close();
           dbPromise = null;
         };
+        // The browser can close the connection itself (iPhone Safari after the app was in the
+        // background or the browser was closed). Open a fresh one on next use instead of
+        // failing every save until the page is reloaded.
+        const opened = dbPromise;
+        d.onclose = () => {
+          if (dbPromise === opened) dbPromise = null;
+        };
         try {
           localStorage.removeItem(KEYS.notes);
         } catch (e) {
@@ -307,6 +314,14 @@ export async function getSessionClips(sessionId) {
   return (await getAll("clips", sessionId, "sessionId"))
     .filter((c) => !c.deletedAt)
     .sort((a, b) => a.seq - b.seq);
+}
+/**
+ * Clips the player actually has: excludes a clip still marked 'recording' (being recorded, or
+ * cut off by a reload/closed page and about to be removed by recoverUnfinishedClips). Use this
+ * for anything shown to the player, e.g. "unfinished practice … with N clips".
+ */
+export async function getKeptClips(sessionId) {
+  return (await getSessionClips(sessionId)).filter((c) => c.status !== "recording");
 }
 
 /* ------------------------------------------------------------------ personal notes

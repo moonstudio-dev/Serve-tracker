@@ -11,6 +11,7 @@
  *       so the float check below would not have caught it.
  *     - GPUs that can't render 32-bit float textures (known to degrade MoveNet).
  *   `?backend=wasm` or `?backend=webgl` in the URL forces one, for side-by-side testing.
+ * - `?notracking=1` (test only) makes tracking fail to load, see TRACKING_OFF_FOR_TEST.
  * - The loop can be started and stopped; it processes one frame at a time (no overlap),
  *   skips frames when the video isn't playing, and measures frames per second.
  */
@@ -86,9 +87,17 @@ async function chooseBackend() {
   }
 }
 
+/*
+ * TEST ONLY: `?notracking=1` makes every tracking load fail exactly as if the tracking CDN were
+ * unreachable (UAT scenario 7b on a real phone, where Safari won't open the page offline).
+ * Off unless the URL has exactly notracking=1; nothing else in the app reads it.
+ */
+const TRACKING_OFF_FOR_TEST = new URLSearchParams(location.search).get("notracking") === "1";
+
 export function loadMoveNet() {
   if (!loading) {
     loading = (async () => {
+      if (TRACKING_OFF_FOR_TEST) throw new Error("Tracking turned off for testing (?notracking=1)");
       await chooseBackend();
       detector = await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet, {
         modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,

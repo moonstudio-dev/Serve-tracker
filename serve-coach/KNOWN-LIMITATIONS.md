@@ -1,6 +1,6 @@
 # Serve Coach MVP1 — known limitations
 
-**Build:** v1.7.3 · Updated 8 Dec 2026
+**Build:** v1.7.4 · Updated 8 Dec 2026
 
 Each item says whether it is **confirmed** (seen in our own tests), **documented** (stated by the browser maker, not yet observed by us), or **potential** (a risk we haven't verified).
 
@@ -18,14 +18,16 @@ Each item says whether it is **confirmed** (seen in our own tests), **documented
 - **What the app does:** on iPhone, Progress shows a tip explaining that recordings aren't guaranteed to be kept and that the Home Screen may lower the risk. It doesn't promise a time limit.
 
 ## Recording
-- **By design (from v1.7.3):** if the page is reloaded, the tab is closed or the browser crashes mid-clip, **that clip is not saved**. Partial clips were often unplayable (UAT, 8 Dec 2026: a reload lost all 8 seconds of a clip that was still listed with a length), so the app no longer keeps them. On the next visit to Record it says the clip was cut off and asks the player to record it again. Clips already saved are not affected. A clip still recording in another open tab is left alone.
+- **By design (from v1.7.3):** if the page is reloaded, the tab is closed or the browser crashes mid-clip, **that clip is not saved**. Partial clips were often unplayable (UAT, 8 Dec 2026: a reload lost all 8 seconds of a clip that was still listed with a length), so the app no longer keeps them. On the next visit to Record it says the clip was cut off and asks the player to record it again. Clips already saved are not affected. A clip still recording in another open tab is left alone. The *unfinished practice* banners count only saved clips (from v1.7.4; v1.7.3 also counted the cut-off clip, e.g. "3 clips" with 2 visible).
+- **By design (from v1.7.4):** if a clip was stopped by an interruption (app sent to the background, browser closed) but the phone couldn't finish saving it, the clip is not kept and Record says *Your last clip was cut off before it could be saved, so it wasn't kept. Please record it again.* (v1.7.3 showed a generic *Recording error* and wrongly said the clip was saved.) If the phone's recorder itself fails mid-clip, the clip is kept up to that point, marked *interrupted*, and the message says the phone stopped the recording unexpectedly.
+- **Potential (iPhone):** Safari can close the app's storage connection while the app is in the background. From v1.7.4 the app reopens it on the next save instead of failing until a reload; not yet confirmed on a phone.
 - **Confirmed (by design):** locking the phone, switching apps or leaving the Record screen stops and saves the clip. Recording can't continue in the background.
 - **Confirmed (simulated):** if the camera is taken by something else (e.g. a call), the clip is saved as interrupted and the camera restarts. Real phone-call behaviour still to be checked in UAT.
 - **Confirmed (simulated):** when storage runs out mid-clip, the clip stops and is saved; video after the point storage ran out is missing.
 - No time limit per clip. Recording is refused below 200 MB free and stopped below 100 MB (where the browser reports free space; not on iPhone).
 - Video is recorded at about 2 Mbit/s (about 15 MB per minute). Movement tracking runs at the phone's speed (typically 15–30 frames per second).
 
-- **By design (from v1.7.3):** if body tracking can't load (for example on a weak connection at the court), recording still works. The Record screen shows *Camera on · Tracking off*, and the clip is saved as video only, labelled *No movement data*, with no skeleton in Replay. *Try again* loads tracking without restarting the camera.
+- **By design (from v1.7.3):** if body tracking can't load (for example on a weak connection at the court), recording still works. The Record screen shows *Camera on · Tracking off*, and the clip is saved as video only, labelled *No movement data*, with no skeleton in Replay. *Try again* loads tracking without restarting the camera. For testing only, adding `?notracking=1` to the URL forces this state (UAT 7b).
 
 ## Replay and skeleton
 - The skeleton is the live tracking result saved during recording, not a re-analysis. Where tracking was weak during recording (poor light, body out of frame, other people in view) the replay skeleton is missing or jumps.
