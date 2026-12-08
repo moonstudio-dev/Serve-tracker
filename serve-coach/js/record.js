@@ -5,6 +5,12 @@
  * next clip … → End practice. Clips belong to the open practice session; a reload offers to
  * continue it. Camera and side are locked while a clip is recording. Leaving the screen or
  * the app (phone locked, app switched) stops and saves the running clip.
+ *
+ * v1.7.5 (#27/#29): full-screen camera layout. A status pill on the video shows tracking
+ * ("Loading tracking…" → "Tracking you" or "Tracking off" + Try again; loading gives up after
+ * 15 s). Tapping the pill opens plain-words details. Court side, tripod and timer are chips
+ * that cycle on tap (same prefs as before); the clip count opens "This practice" (clip list,
+ * phone camera, End practice).
  */
 
 import * as store from "./store.js";
@@ -38,7 +44,7 @@ export function initRecord({ debug, openClip }) {
       status: $("recStatus"),
       retry: $("recRetry"),
     },
-    { debug, onPoses: onPoses },
+    { debug, onPoses: onPoses, onTracking: (st) => setTrack(st) },
   );
   let active = false; // Record screen showing
   let side = (prefs.get(KEYS.cfg) || {}).side || "deuce";
@@ -48,37 +54,89 @@ export function initRecord({ debug, openClip }) {
   let tripod = (prefs.get(KEYS.cfg) || {}).position || null;
   let timer = null;
   let interruptedWhileAway = false;
-  let lastTrackUpdate = 0;
+  let lastPoseAt = 0;
+  let counting = null; // hands-free countdown in progress (see below)
 
-  /* ---------- tracking indicator (simple and honest) ---------- */
+  /* ---------- tracking status pill ----------
+   * Three states; the icon and the words change, not only the colour. The pill is a polite
+   * live region, so a change is announced once (the text is only rewritten on a change).
+   * "Tracking you" shrinks to its icon after 3 s; the words stay for screen readers.
+   * If no poses arrive for TRACK_STALL_MS while tracking is "on", it goes back to "off".
+   */
+  const PILL = { loading: "Loading tracking…", off: "Tracking off", on: "Tracking you" };
+  const TRACK_STALL_MS = 6000;
+  let trackState = "loading";
+  let miniTimer = null;
   function onPoses(poses, tGrab, video) {
     const p = poses && poses[0];
     practice.addPose(p ? p.keypoints : null, tGrab, video.videoWidth, video.videoHeight);
-    const now = performance.now();
-    if (now - lastTrackUpdate < 400) return;
-    lastTrackUpdate = now;
-    const good = p ? p.keypoints.filter((k) => k.score >= 0.3).length : 0;
-    const el = $("recTrack");
-    el.textContent =
-      good >= 13
-        ? "Tracking your body"
-        : good >= 5
-          ? "Tracking part of your body"
-          : "Not tracking you";
-    el.classList.toggle("on", good >= 13);
+    lastPoseAt = performance.now();
   }
-
-  /* Camera and tracking status when the pose loop isn't running (onPoses covers the rest). */
-  function paintTrack() {
-    const el = $("recTrack");
-    if (!preview.cameraOn) {
-      el.textContent = "Camera off";
-      el.classList.remove("on");
-    } else if (!getPoseInfo().running) {
-      el.textContent = preview.trackingFailed ? "Camera on · Tracking off" : "Camera on · Loading tracking…";
-      el.classList.remove("on");
+  function setTrack(st) {
+    trackState = st;
+    if (st === "on") lastPoseAt = performance.now();
+    paintPill();
+  }
+  function paintPill() {
+    const pill = $("recPill");
+    pill.hidden = !(active && preview.cameraOn); // camera messages use #recStatus instead
+    if (pill.dataset.s === trackState) return;
+    pill.dataset.s = trackState;
+    $("recPillText").textContent = PILL[trackState];
+    $("recPillRetry").hidden = trackState !== "off";
+    clearTimeout(miniTimer);
+    pill.classList.remove("mini");
+    if (trackState === "on") miniTimer = setTimeout(() => pill.classList.add("mini"), 3000);
+    if ($("recInfo").open) fillInfo();
+  }
+  function fillInfo() {
+    const why = preview.trackingError;
+    $("recInfoH").textContent = PILL[trackState];
+    $("recInfoText").textContent =
+      trackState === "on"
+        ? "Body tracking is on. Clips you record now include movement data for replay and coaching."
+        : trackState === "loading"
+          ? "Body tracking is loading. This can take a few seconds on a slow connection. You can record now, but clips started before it loads won’t have movement data."
+          : why === "dropped"
+            ? "Body tracking stopped working, so new clips won’t have movement data. You can still record. Tap Try again to restart it."
+            : (why === "timeout"
+                ? "Body tracking took too long to load, so clips won’t have movement data."
+                : "Body tracking couldn’t load, so clips won’t have movement data.") +
+              " You can still record. Check your connection and tap Try again.";
+    $("recInfoRetry").hidden = trackState !== "off";
+  }
+  function openDialog(d) {
+    if (d.open) return;
+    if (typeof d.showModal === "function") d.showModal();
+    else {
+      d.classList.add("no-modal");
+      d.setAttribute("open", "");
     }
   }
+  function closeDialog(d) {
+    if (typeof d.close === "function" && d.open) d.close();
+    else d.removeAttribute("open");
+    d.classList.remove("no-modal");
+  }
+  $("recPillInfo").addEventListener("click", () => {
+    fillInfo();
+    openDialog($("recInfo"));
+  });
+  $("recPillRetry").addEventListener("click", () => preview.retry());
+  $("recInfoRetry").addEventListener("click", () => {
+    closeDialog($("recInfo"));
+    preview.retry();
+  });
+  $("recInfoClose").addEventListener("click", () => closeDialog($("recInfo")));
+  $("recClipsBtn").addEventListener("click", () => openDialog($("recSheet")));
+  $("recSheetClose").addEventListener("click", () => closeDialog($("recSheet")));
+  $("recCheck").addEventListener("click", () => closeDialog($("recSheet")));
+  // Tracking that stops mid-session (loop ended, or no poses for a while) goes back to "off".
+  setInterval(() => {
+    if (!active || trackState !== "on" || !preview.cameraOn) return;
+    if (!getPoseInfo().running || performance.now() - lastPoseAt > TRACK_STALL_MS)
+      preview.dropTracking();
+  }, 1000);
 
   /* ---------- messages ---------- */
   function msg(text, kind) {
@@ -90,41 +148,37 @@ export function initRecord({ debug, openClip }) {
 
   /* ---------- side and camera ---------- */
   function paintChoices() {
-    document
-      .querySelectorAll("[data-recside]")
-      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.recside === side)));
+    // Chips: the visible value; the "Court side: " / "Tripod: " prefix is visually hidden.
+    $("recSideV").textContent = sideName(side);
+    $("recPosV").textContent = tripod ? tripodName(tripod) : "Not set";
     document
       .querySelectorAll("[data-reccam]")
       .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.reccam === facing)));
-    document
-      .querySelectorAll("[data-recpos]")
-      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.recpos === tripod)));
-    const locked = practice.state !== "idle";
-    document.querySelectorAll("[data-recside],[data-reccam],[data-recpos]").forEach((b) => {
+    const locked = practice.state !== "idle"; // side, tripod and camera locked while recording
+    document.querySelectorAll("#recSideChip,#recPosChip,[data-reccam]").forEach((b) => {
       b.disabled = locked;
     });
   }
-  document.querySelectorAll("[data-recside]").forEach((b) =>
-    b.addEventListener("click", () => {
-      if (practice.state !== "idle") return;
-      side = b.dataset.recside;
-      const cfg = prefs.get(KEYS.cfg) || {};
-      prefs.set(KEYS.cfg, { ...cfg, side });
-      paintChoices();
-    }),
-  );
-  document.querySelectorAll("[data-recpos]").forEach((b) =>
-    b.addEventListener("click", () => {
-      if (practice.state !== "idle") return;
-      const changed = tripod && tripod !== b.dataset.recpos;
-      setTripod(b.dataset.recpos);
-      if (changed)
-        msg(
-          `Tripod position set to ${tripodName(tripod)}. Next clips are saved as ${tripodName(tripod)}.`,
-          "ok",
-        );
-    }),
-  );
+  // Tap cycles Deuce ↔ Ad (same prefs as the old segmented buttons).
+  $("recSideChip").addEventListener("click", () => {
+    if (practice.state !== "idle") return;
+    side = side === "deuce" ? "ad" : "deuce";
+    const cfg = prefs.get(KEYS.cfg) || {};
+    prefs.set(KEYS.cfg, { ...cfg, side });
+    paintChoices();
+  });
+  // Tap cycles Behind ↔ Side (Behind first when not set yet).
+  $("recPosChip").addEventListener("click", () => {
+    if (practice.state !== "idle") return;
+    const next = tripod === "behind" ? "side" : "behind";
+    const changed = !!tripod;
+    setTripod(next);
+    if (changed)
+      msg(
+        `Tripod position set to ${tripodName(tripod)}. Next clips are saved as ${tripodName(tripod)}.`,
+        "ok",
+      );
+  });
   let switching = false;
   document.querySelectorAll("[data-reccam]").forEach((b) =>
     b.addEventListener("click", async () => {
@@ -141,35 +195,41 @@ export function initRecord({ debug, openClip }) {
   );
 
   /* ---------- record button ---------- */
+  /* The shutter is icon-only: its name is the visually hidden #recBtnL text. */
+  function setShutter(label, mode, tap) {
+    $("recBtnL").textContent = label;
+    $("recBtn").dataset.mode = mode;
+    $("recTap").textContent = tap;
+  }
   function updateButton() {
     const b = $("recBtn");
-    if (practice.state === "recording") {
-      b.textContent = "Stop and save clip";
+    const recording = practice.state === "recording";
+    if (counting) {
+      setShutter("Cancel countdown", "count", "Tap anywhere to cancel");
       b.disabled = false;
-      b.classList.remove("btn-ball");
-      b.classList.add("btn-danger");
+    } else if (recording) {
+      setShutter("Stop recording", "rec", "Tap to stop");
+      b.disabled = false;
     } else if (practice.state === "starting") {
-      b.textContent = "Starting…";
+      setShutter("Starting…", "rec", "Starting…");
       b.disabled = true;
     } else if (practice.state === "stopping") {
-      b.textContent = "Saving…";
+      setShutter("Saving…", "idle", "Saving…");
       b.disabled = true;
     } else if (!practice.session) {
       // Practice ended (or none open): the next practice goes through the journey again.
-      b.textContent = "Start a new practice";
-      b.classList.add("btn-ball");
-      b.classList.remove("btn-danger");
+      setShutter("Start a new practice", "new", "Start a new practice");
       b.disabled = false;
     } else {
-      b.textContent = "Start recording";
-      b.classList.add("btn-ball");
-      b.classList.remove("btn-danger");
       // Recording needs only the camera. Without tracking the clip is saved as video only.
       b.disabled = !preview.cameraOn || switching;
+      setShutter("Start recording", "idle", b.disabled ? "Waiting for the camera…" : "Tap to record");
     }
+    // While recording the elapsed time (REC badge) takes the label's place.
+    $("recTap").hidden = recording;
     $("recEnd").disabled = practice.state !== "idle";
     paintChoices();
-    if (active) paintTrack();
+    if (active) paintPill();
   }
 
   async function startClip() {
@@ -211,7 +271,7 @@ export function initRecord({ debug, openClip }) {
   async function stopClip(reason = "stopped", interrupted = false) {
     const saved = await practice.stopClip(reason, interrupted);
     if (saved) {
-      const text = `Clip ${saved.seq} saved on this device · ${sideName(saved.side)} · ${fmtTime(saved.video.durationMs)}. Replay it below or in Progress › Video recordings.`;
+      const text = `Clip ${saved.seq} saved on this device · ${sideName(saved.side)} · ${fmtTime(saved.video.durationMs)}. Replay it from the clip count or in Progress › Video recordings.`;
       if (!interrupted) msg(text, "ok");
     }
     return saved;
@@ -221,21 +281,19 @@ export function initRecord({ debug, openClip }) {
   // Via prefs (same stored value, "0"/"3"/"5"), so blocked storage can't stop the app loading.
   let timerSec = +(prefs.get("sc-rec-timer") ?? 3);
   if (![0, 3, 5].includes(timerSec)) timerSec = 3;
-  const paintTimer = () =>
-    document
-      .querySelectorAll("[data-rectimer]")
-      .forEach((x) => x.setAttribute("aria-pressed", String(+x.dataset.rectimer === timerSec)));
+  const paintTimer = () => {
+    $("recTimerV").textContent = timerSec ? timerSec + "s" : "Off";
+    $("recTimerA").textContent = timerSec ? `Timer: ${timerSec} seconds` : "Timer: off";
+  };
   paintTimer();
-  document.querySelectorAll("[data-rectimer]").forEach((b) =>
-    b.addEventListener("click", () => {
-      if (counting) return;
-      timerSec = +b.dataset.rectimer;
-      prefs.set("sc-rec-timer", timerSec);
-      paintTimer();
-    }),
-  );
-  let counting = null,
-    audioCtx = null;
+  // Tap cycles Off → 3s → 5s → Off.
+  $("recTimerChip").addEventListener("click", () => {
+    if (counting) return;
+    timerSec = timerSec === 0 ? 3 : timerSec === 3 ? 5 : 0;
+    prefs.set("sc-rec-timer", timerSec);
+    paintTimer();
+  });
+  let audioCtx = null;
   // Create and resume the AudioContext synchronously inside the tap that starts the
   // countdown, so iOS unlocks audio while the user gesture is still active.
   function unlockAudio() {
@@ -279,7 +337,7 @@ export function initRecord({ debug, openClip }) {
     document.removeEventListener("click", counting.onTap, true);
     counting = null;
     $("recCount").hidden = true;
-    $("recBtn").textContent = "Start recording";
+    updateButton();
     msg("Countdown cancelled.");
   }
   function startCountdown() {
@@ -306,7 +364,7 @@ export function initRecord({ debug, openClip }) {
       if (counting && counting.onTap === onTap) document.addEventListener("click", onTap, true);
     }, 0);
     $("recCount").hidden = false;
-    $("recBtn").textContent = "Cancel countdown";
+    updateButton();
     const tick = () => {
       if (!counting) return;
       if (left > 0) {
@@ -320,6 +378,7 @@ export function initRecord({ debug, openClip }) {
       beep(1760, 350);
       document.removeEventListener("click", onTap, true);
       counting = null;
+      updateButton();
       setTimeout(() => {
         $("recCount").hidden = true;
       }, 700);
@@ -351,6 +410,7 @@ export function initRecord({ debug, openClip }) {
     }
     const clips = await store.getKeptClips(practice.session.id);
     await practice.endSession();
+    closeDialog($("recSheet"));
     const total = clips.reduce((n, c) => n + ((c.video && c.video.durationMs) || 0), 0);
     updateButton();
     msg(
@@ -428,7 +488,7 @@ export function initRecord({ debug, openClip }) {
   async function renderClips() {
     const token = ++renderToken; // only the latest refresh draws (avoids doubled lists)
     const s = practice.session;
-    $("recSession").textContent = s ? `Practice · started ${when(s.createdAt)}` : "New practice";
+    $("recSession").textContent = s ? `Practice · ${when(s.createdAt)}` : "New practice";
     renderPlan(s, s ? await store.getSessionClips(s.id) : []);
     const ul = $("recClips");
     ul.innerHTML = "";
@@ -436,6 +496,7 @@ export function initRecord({ debug, openClip }) {
     if (token !== renderToken) return;
     ul.innerHTML = "";
     $("recEmpty").hidden = clips.length > 0;
+    $("recClipCount").textContent = `${clips.length} clip${clips.length === 1 ? "" : "s"}`;
     clips.forEach((c) => ul.appendChild(clipItem(c)));
   }
 
@@ -499,7 +560,9 @@ export function initRecord({ debug, openClip }) {
     li.appendChild(actions);
 
     play.addEventListener("click", () => {
-      if (practice.state === "idle") openClip(c.id);
+      if (practice.state !== "idle") return;
+      closeDialog($("recSheet"));
+      openClip(c.id);
     });
     // Two-step delete: first tap arms it, second tap within 4 s deletes. No browser popup.
     let armTimer = null;
@@ -600,10 +663,11 @@ export function initRecord({ debug, openClip }) {
       await stopClip("left the Record screen");
     // Saving can take a few seconds. If the player came back to Record meanwhile, the camera
     // is theirs again: don't turn it off under them.
+    closeDialog($("recInfo"));
+    closeDialog($("recSheet"));
     if (active) return;
     preview.stop();
-    $("recTrack").textContent = "Camera off";
-    $("recTrack").classList.remove("on");
+    paintPill();
   }
 
   document.addEventListener("visibilitychange", async () => {

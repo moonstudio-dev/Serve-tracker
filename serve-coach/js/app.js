@@ -80,6 +80,8 @@ function route() {
   VIEWS.forEach((v) => {
     $(v).hidden = v !== h;
   });
+  // v1.7.5: Record is a full-screen camera (top bar hidden, tab bar kept).
+  document.body.classList.toggle("cam-mode", h === "record");
   const tab = TAB_FOR[h];
   document.querySelectorAll(".tab").forEach((t) => {
     if (t.dataset.tab === tab) t.setAttribute("aria-current", "page");

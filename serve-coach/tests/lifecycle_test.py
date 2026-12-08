@@ -3,7 +3,11 @@ Headless check of v1.7.3 fixes: badge, record-without-tracking, start/stop race,
 discard on reload, crash recovery, and the Web Lock guard. Tracking CDN is blocked on purpose.
 v1.7.4: ?notracking=1 test flag (#22), cut-off message instead of "Recording error" (#21),
 resume banners count only kept clips (#23).
-#26: first-launch safety card (shown once, "OK, got it") and the Camera setup safety line."""
+#26: first-launch safety card (shown once, "OK, got it") and the Camera setup safety line.
+v1.7.5 (#27/#29): full-screen Record. The tracking status is a pill (#recPill, text in
+#recPillText) with separate details (#recPillInfo) and Try again (#recPillRetry) buttons; the
+record button is an icon-only shutter whose name is the hidden #recBtnL text; clips list moved
+into the "This practice" sheet (#recSheet, same #recClips list)."""
 import subprocess, sys, time, json
 from playwright.sync_api import sync_playwright
 
@@ -54,6 +58,9 @@ try:
         # 1. Version badge matches the build
         badge = page.text_content(".app-ver"); ver = page.get_attribute("html", "data-version")
         check("badge matches build", badge == "v" + ver, f"{badge} / {ver}")
+        src_html = open(ROOT + "/serve-coach/index.html", encoding="utf-8").read()
+        check("v1.7.5: version is 1.7.5 (badge, build, module URLs)", ver == "1.7.5" and badge == "v1.7.5"
+              and "?v=1.7.5" in src_html and "1.7.4" not in src_html, f"{badge} / {ver}")
 
         # Set up a practice with camera setup confirmed, then open Record
         page.evaluate("""async () => {
@@ -66,21 +73,32 @@ try:
         page.goto(URL + "#record"); page.reload(); page.wait_for_timeout(6000)
 
         # 2. Tracking failed -> camera on, honest status, record button enabled
-        track = page.text_content("#recTrack")
-        check("status says Camera on · Tracking off", track == "Camera on · Tracking off", repr(track))
-        check("Start recording enabled without tracking", not page.is_disabled("#recBtn"),
-              page.text_content("#recBtn"))
-        check("tracking message offers retry", page.is_visible("#recRetry"), page.text_content("#recStatus"))
+        track = page.text_content("#recPillText")
+        check("status pill says Tracking off", track == "Tracking off" and page.is_visible("#recPill")
+              and page.get_attribute("#recPill", "data-s") == "off", repr(track))
+        check("Start recording enabled without tracking", not page.is_disabled("#recBtn")
+              and page.text_content("#recBtn") == "Start recording", page.text_content("#recBtn"))
+        check("tracking status offers retry", page.is_visible("#recPillRetry"), page.text_content("#recPill"))
 
         # 3. Record a video-only clip and save it
         page.click("#recBtn"); page.wait_for_timeout(4500)
         check("recording started", "Stop" in page.text_content("#recBtn"), page.text_content("#recBtn"))
+        r = page.evaluate("""() => ({name: document.getElementById('recBtnL').textContent,
+            badge: !document.getElementById('recBadge').hidden && document.getElementById('recBadge').textContent,
+            sideLocked: document.getElementById('recSideChip').disabled,
+            pill: !document.getElementById('recPill').hidden && document.getElementById('recPillText').textContent})""")
+        check("v1.7.5 recording: 'Stop recording', elapsed time, side locked, pill visible",
+              r["name"] == "Stop recording" and (r["badge"] or "").startswith("REC 0:0") and r["sideLocked"]
+              and r["pill"] == "Tracking off", json.dumps(r))
         page.click("#recBtn"); page.wait_for_timeout(3000)
         clips = page.evaluate("""async () => { const s = await import('./js/store.js');
             const a = await s.getActiveSession(); return (await s.getSessionClips(a.id)).map(c=>({status:c.status, tracking:c.poses&&c.poses.tracking, frames:c.poses&&c.poses.frames, bytes:c.video&&c.video.bytes})) }""")
         ok = len(clips) == 1 and clips[0]["status"] == "saved" and clips[0]["tracking"] is False and clips[0]["bytes"] > 0
         check("video-only clip saved, tracking=false", ok, json.dumps(clips))
         check("clip labelled 'No movement data'", "No movement data" in page.text_content("#recClips"))
+        m = page.text_content("#recMsg") or ""
+        check("v1.7.5: 'Clip saved' message shown, clip count is text", page.is_visible("#recMsg")
+              and "Clip 1 saved" in m and page.text_content("#recClipCount") == "1 clip", repr(m))
 
         # 4. Stop while starting: no stuck state, no leftover clip
         r = page.evaluate("""async () => {
@@ -231,15 +249,82 @@ try:
         def tracking_error(q):
             page.goto(URL + q + "#record"); page.wait_for_timeout(6000)
             if page.is_visible("#recContinue"): page.click("#recContinue"); page.wait_for_timeout(3000)
-            return page.text_content("#recTrack"), page.evaluate("async () => (await import('./js/pose.js')).getPoseInfo().lastError")
+            return page.text_content("#recPillText"), page.evaluate("async () => (await import('./js/pose.js')).getPoseInfo().lastError")
         t0, e0 = tracking_error("")
         check("#22 flag off by default", "notracking" not in (e0 or ""), repr(e0))
         t1, e1 = tracking_error("?notracking=true")
         check("#22 only notracking=1 switches it on", "notracking" not in (e1 or ""), repr(e1))
         t2, e2 = tracking_error("?notracking=1")
-        check("#22 ?notracking=1 forces Camera on · Tracking off", t2 == "Camera on · Tracking off"
+        check("#22 ?notracking=1 forces the Tracking off pill", t2 == "Tracking off"
               and "notracking=1" in (e2 or ""), f"{t2!r} / {e2!r}")
         check("#22 recording still possible with the flag", not page.is_disabled("#recBtn"), page.text_content("#recBtn"))
+
+        # 12b. v1.7.5 full-screen Record (still ?notracking=1, 390x844)
+        r = page.evaluate("""() => { const i = document.getElementById('recPillInfo'), t = document.getElementById('recPillRetry');
+            const pill = document.getElementById('recPill');
+            return {info: i.tagName, retry: t.tagName, siblings: i.parentElement === t.parentElement && i.parentElement === pill,
+                    nested: document.querySelectorAll('button button, a button, button a').length,
+                    live: pill.getAttribute('aria-live'), role: pill.getAttribute('role'), retryShown: !t.hidden} }""")
+        check("v1.7.5 pill: details and Try again are separate sibling buttons, no nesting",
+              r["info"] == "BUTTON" and r["retry"] == "BUTTON" and r["siblings"] and r["nested"] == 0 and r["retryShown"], json.dumps(r))
+        check("v1.7.5 pill is a polite live status region", r["live"] == "polite" and r["role"] == "status", json.dumps(r))
+        check("v1.7.5 safety line visible on Record", page.is_visible("#recSafety")
+              and page.text_content("#recSafety").strip() == SETUP_LINE, repr(page.text_content("#recSafety")))
+        r = page.evaluate("""() => { const b = document.getElementById('recBtn').getBoundingClientRect();
+            const tabs = document.querySelector('nav.tabs').getBoundingClientRect();
+            const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+            return {top: b.top, bottom: b.bottom, tabsTop: tabs.top, vh: innerHeight, scrollH: document.documentElement.scrollHeight,
+                    scrollY: scrollY, onTop: !!hit && hit.closest('#recBtn') !== null} }""")
+        check("v1.7.5 record button visible without scrolling at 390x844, above the tab bar",
+              r["scrollY"] == 0 and r["top"] >= 0 and r["bottom"] <= r["tabsTop"] and r["scrollH"] <= r["vh"] and r["onTop"], json.dumps(r))
+        sizes = page.evaluate("""() => ['recPillInfo','recPillRetry','recSideChip','recPosChip','recTimerChip','recBtn','recClipsBtn']
+            .map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [id, Math.round(r.width), Math.round(r.height)] })""")
+        check("v1.7.5 tap targets >= 44px", all(w >= 44 and h >= 44 for _, w, h in sizes), json.dumps(sizes))
+        names = {n: page.get_by_role("button", name=n, exact=True).count() for n in
+                 ["Court side: Deuce", "Tripod: Behind", "Timer: off", "Start recording"]}
+        page.click("#recTimerChip")
+        names["Timer: 3 seconds"] = page.get_by_role("button", name="Timer: 3 seconds", exact=True).count()
+        page.click("#recTimerChip"); page.click("#recTimerChip")   # 5s, then back to Off
+        names["back to Timer: off"] = page.get_by_role("button", name="Timer: off", exact=True).count()
+        check("v1.7.5 screen-reader names for chips, timer and record button", all(v == 1 for v in names.values())
+              and page.evaluate("() => [...document.querySelectorAll('.chip-caret')].every(c => c.getAttribute('aria-hidden') === 'true')"),
+              json.dumps(names))
+        page.click("#recTimerChip")                                # timer 3s: countdown, then tap to cancel
+        n_before = page.evaluate("""async () => { const s = await import('./js/store.js');
+            return (await s.getSessionClips((await s.getActiveSession()).id)).length }""")
+        page.click("#recBtn"); page.wait_for_timeout(600)
+        r = {"overlay": page.is_visible("#recCount"), "name": page.text_content("#recBtnL"), "tap": page.text_content("#recTap")}
+        page.mouse.click(195, 420); page.wait_for_timeout(3500)
+        r.update(after=page.text_content("#recBtnL"), overlayAfter=page.is_visible("#recCount"), msg=page.text_content("#recMsg"),
+                 clips=page.evaluate("""async () => { const s = await import('./js/store.js');
+                     return (await s.getSessionClips((await s.getActiveSession()).id)).length }"""), before=n_before)
+        check("v1.7.5 countdown shows on the video, tap anywhere cancels it, no clip recorded",
+              r["overlay"] and r["name"] == "Cancel countdown" and not r["overlayAfter"] and r["after"] == "Start recording"
+              and "cancelled" in (r["msg"] or "") and r["clips"] == r["before"], json.dumps(r))
+        page.click("#recTimerChip"); page.click("#recTimerChip")   # 5s, then back to Off
+        page.click("#recPillInfo"); page.wait_for_timeout(300)
+        txt = page.text_content("#recInfoText") or ""
+        check("v1.7.5 tapping the pill opens the details sheet", page.is_visible("#recInfo")
+              and page.evaluate("() => document.getElementById('recInfo').matches(':modal')")
+              and "couldn’t load" in txt and "You can still record" in txt and "Try again" in txt, repr(txt))
+        page.click("#recInfoClose"); page.wait_for_timeout(200)
+        check("v1.7.5 details sheet closes", not page.is_visible("#recInfo"))
+        page.click("#recPillRetry"); page.wait_for_timeout(1500)
+        check("v1.7.5 Try again reloads tracking, ends back on Tracking off with the flag",
+              page.text_content("#recPillText") == "Tracking off" and not page.is_visible("#recInfo"), page.text_content("#recPillText"))
+        page.click("#recClipsBtn"); page.wait_for_timeout(300)
+        check("v1.7.5 clip count opens 'This practice' with the clip list and End practice",
+              page.is_visible("#recSheet") and page.is_visible("#recEnd") and page.locator("#recClips li").count() >= 1)
+        page.click("#recSheetClose"); page.wait_for_timeout(200)
+        page.set_viewport_size({"width": 844, "height": 390}); page.wait_for_timeout(500)
+        r = page.evaluate("""() => { const v = innerHeight, w = innerWidth, tabs = document.querySelector('nav.tabs').getBoundingClientRect().top;
+            const box = id => document.getElementById(id).getBoundingClientRect();
+            const b = box('recBtn'), p = box('recPill');
+            const overlap = !(b.right < p.left || p.right < b.left || b.bottom < p.top || p.bottom < b.top);
+            return {btnIn: b.top >= 0 && b.bottom <= tabs && b.right <= w, pillIn: p.top >= 0 && p.right <= w, overlap, scrollH: document.documentElement.scrollHeight, v} }""")
+        check("v1.7.5 landscape 844x390: record button and pill on screen, not overlapping",
+              r["btnIn"] and r["pillIn"] and not r["overlap"] and r["scrollH"] <= r["v"], json.dumps(r))
+        page.set_viewport_size({"width": 390, "height": 844}); page.wait_for_timeout(300)
 
         # 13. #26 Safety line on Camera setup (passed at the start of every new practice)
         page.goto(URL + "#camera"); page.wait_for_timeout(1500)

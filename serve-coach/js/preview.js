@@ -6,11 +6,18 @@
  * the skeleton with the shared video-to-screen mapping (overlay.js).
  *
  * Front camera: the live preview box is mirrored (selfie view). Recordings are not mirrored.
+ *
+ * Tracking state (v1.7.5): opts.onTracking(state) is called with "loading", "off" or "on".
+ * When it is given, the tracking messages are left to the caller (Record shows a status pill)
+ * and the status element only shows camera messages. Loading gives up after
+ * TRACKING_TIMEOUT_MS so the screen never says "Loading" forever.
  */
 
 import { startCamera, stopCamera, isCameraActive, isMobileDevice } from "./camera.js";
 import { loadMoveNet, startPoseLoop, stopPoseLoop, getPoseInfo } from "./pose.js";
 import { SkeletonOverlay } from "./overlay.js";
+
+export const TRACKING_TIMEOUT_MS = 15000;
 
 export class Preview {
   /**
@@ -23,17 +30,38 @@ export class Preview {
     this.overlay = new SkeletonOverlay(els.canvas, els.video);
     this.debug = opts.debug || { note() {}, onPoses() {} };
     this.onPoses = opts.onPoses || null;
+    this.onTracking = opts.onTracking || null;
+    this.trackAttempt = 0;
+    this.trackingError = ""; // "load", "timeout" or "dropped" while trackingFailed
     this.token = 0;
     this.on = false;
     this.facing = "environment";
     this.info = null;
-    if (els.retry)
-      els.retry.addEventListener("click", () => {
-        if (!this.wantOn) return;
-        // Camera fine, tracking failed: load tracking again without restarting the camera.
-        if (this.on && this.trackingFailed) this.startTracking(this.token);
-        else this.start(this.facing);
-      });
+    if (els.retry) els.retry.addEventListener("click", () => this.retry());
+  }
+
+  /** Try again: reload tracking if only tracking failed, otherwise restart the camera. */
+  retry() {
+    if (!this.wantOn) return;
+    // Camera fine, tracking failed: load tracking again without restarting the camera.
+    if (this.on && this.trackingFailed) this.startTracking(this.token);
+    else this.start(this.facing);
+  }
+
+  tracking(state) {
+    if (this.onTracking) this.onTracking(state);
+  }
+
+  /** Tracking stopped working while the camera runs (e.g. no poses for a while). */
+  dropTracking() {
+    if (!this.on || this.trackingFailed) return;
+    this.trackAttempt++;
+    stopPoseLoop();
+    this.overlay.clear();
+    this.trackingFailed = true;
+    this.trackingError = "dropped";
+    this.debug.note("tracking dropped");
+    this.tracking("off");
   }
 
   setStatus(text, kind, retry) {
@@ -95,34 +123,58 @@ export class Preview {
 
   /** Load MoveNet and start the pose loop on the running camera. Resolves true when tracking runs. */
   async startTracking(token) {
+    const attempt = ++this.trackAttempt;
     this.trackingFailed = false;
-    this.setStatus("Loading body tracking…");
+    this.trackingError = "";
+    this.setStatus(this.onTracking ? "" : "Loading body tracking…");
+    this.tracking("loading");
+    let timer = null;
     try {
-      await loadMoveNet();
+      await Promise.race([
+        loadMoveNet(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            const e = new Error("Body tracking took too long to load");
+            e.timeout = true;
+            reject(e);
+          }, TRACKING_TIMEOUT_MS);
+        }),
+      ]);
     } catch (e) {
-      if (token !== this.token) return false;
+      if (token !== this.token || attempt !== this.trackAttempt) return false;
       this.trackingFailed = true;
+      this.trackingError = e.timeout ? "timeout" : "load";
       // The camera still works, so recording does too (video only, no movement data).
-      this.setStatus(
-        "Body tracking couldn’t load, so clips will have no movement data. You can still record. Check your connection and tap Try again to load tracking.",
-        "error",
-        true,
-      );
+      if (this.onTracking) this.setStatus(this.wrongCameraText(), "warn");
+      else
+        this.setStatus(
+          (e.timeout
+            ? "Body tracking is taking too long to load, so clips will have no movement data."
+            : "Body tracking couldn’t load, so clips will have no movement data.") +
+            " You can still record. Check your connection and tap Try again to load tracking.",
+          "error",
+          true,
+        );
       this.debug.note("model error " + e.message);
+      this.tracking("off");
       return false;
+    } finally {
+      clearTimeout(timer);
     }
-    if (token !== this.token) return false;
+    if (token !== this.token || attempt !== this.trackAttempt) return false;
     startPoseLoop(this.video, (poses, tGrab) => {
       const pose = poses && poses[0];
       this.overlay.draw(pose ? pose.keypoints : null);
       this.debug.onPoses(poses);
       if (this.onPoses) this.onPoses(poses, tGrab, this.video);
     });
-    this.setStatus(
-      this.wrongCamera ? "No rear camera was available, so the front camera is in use." : "",
-      this.wrongCamera ? "warn" : "",
-    );
+    this.setStatus(this.wrongCameraText(), "warn");
+    this.tracking("on");
     return true;
+  }
+
+  wrongCameraText() {
+    return this.wrongCamera ? "No rear camera was available, so the front camera is in use." : "";
   }
 
   /** Stop the camera and tracking. keepWanted: internal restart, don't forget the wish to run. */
