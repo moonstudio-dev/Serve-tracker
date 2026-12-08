@@ -10,6 +10,13 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 
 ---
 
+### 0. First launch: safety card (v1.7.4 and later)
+1. Use a phone that has never opened the app, or clear the site's data first (iPhone: Settings › Apps › Safari › Advanced › Website Data › remove the site; Android Chrome: tap the icon left of the address › Site settings › Delete data). Open the URL.
+2. Read the card, then tap **OK, got it**. Reload the page, then close and reopen the browser.
+3. Tap **Start a practice** and go on to Camera setup.
+
+**Expected:** before anything else, a card *Before you serve* says exactly: *Warm up first: easy shoulder, arm and leg movements. Stop if you feel pain. Check your court area is clear, and keep your phone and tripod out of the way of your swing.* It has one button, *OK, got it*; tapping outside the card (or Android back) doesn't skip it. After *OK, got it* it doesn't come back on reload or reopen. Camera setup shows *Warmed up? Stop if anything hurts.* under the heading, with no tap needed, every time you start a practice. (VoiceOver/TalkBack, optional: the card's heading and text are read out when it opens.)
+
 ### 1. First practice, Behind position
 1. Home › **Start a practice**. Choose **Both**, target **10**. Start practice.
 2. Camera setup: choose your hand and **Behind**. Follow steps 2–5 (tripod 3–4 m behind you, hip height, phone upright). Note the distance you actually used.
@@ -45,18 +52,27 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 2. Start a clip, switch to another app for 10 seconds, come back.
 3. (If possible) start a clip and take a phone call.
 
-**Expected:** each time the clip is saved and marked *interrupted*, with a message on return. You can record again straight away (after a call the camera comes back within a few seconds).
+**Expected:** each time the clip is saved and marked *interrupted*, with a message on return. You can record again straight away (after a call the camera comes back within a few seconds). If the phone couldn't finish saving the clip (v1.7.4 and later), the message says *Your last clip was cut off before it could be saved, so it wasn't kept. Please record it again.* You should never see a bare *Recording error*.
 
 ### 7. Close and reopen
-1. Start a clip and close the browser tab (or swipe the browser away). Reopen the URL.
+1. Record and save 2 clips. Start a 3rd clip and close the browser tab (or swipe the browser away). Reopen the URL.
+2. Repeat, but reload the page mid-clip instead of closing the browser.
 
-**Expected (v1.7.3 and later):** you're offered *Continue practice*. The clip you were recording is **not** kept. On Record a message says it was cut off and asks you to record it again. Clips saved earlier in the practice are all still there.
+**Expected (v1.7.4 and later):** you're offered *Continue practice*, and the banner counts **only the clips you saved** (here *2 clips*, not 3). The clip you were recording is **not** kept. On Record a message says it was cut off and asks you to record it again (never *Recording error*). Clips saved earlier in the practice are all still there.
 
 ### 7b. Tracking can't load
+**Option A — test flag (v1.7.4 and later, recommended on iPhone, where Safari won't open the page offline):**
+1. Open `https://moonstudio-dev.github.io/Serve-tracker/serve-coach/?notracking=1` (add `&debug=1` to see *error Tracking turned off for testing* in the debug panel). The flag must be exactly `notracking=1`. It is for testing only: it makes body tracking fail to load as if the tracking server were unreachable, and changes nothing else.
+2. Go to Record (start or continue a practice). Wait for the message that body tracking couldn't load.
+3. Record a short clip and save it. Open it in Replay.
+4. Tap *Try again*: with the flag on, tracking fails again (as if still offline), and the camera keeps running.
+5. **Afterwards, open the normal URL without `?notracking=1`** (the flag only lasts while it is in the address).
+
+**Option B — real connection loss (Android, or iPhone if the page is already open):**
 1. Open the app, then switch on flight mode (keep Wi‑Fi off) before going to Record for the first time, so body tracking can't download.
 2. Wait for the message that body tracking couldn't load.
 
-**Expected:** the status reads *Camera on · Tracking off* and **Start recording** works. The saved clip is labelled *No movement data* and replays without a skeleton. Turn the connection back on and tap *Try again*: tracking starts without the camera restarting.
+**Expected:** the status reads *Camera on · Tracking off* and **Start recording** works. The saved clip is labelled *No movement data* and replays without a skeleton. Option B only: turn the connection back on and tap *Try again*: tracking starts without the camera restarting.
 
 ### 8. Replay with skeleton
 1. Progress › Video recordings › open several clips (Behind, Side, Front).
@@ -88,4 +104,4 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 
 **Record on every run:** the version badge text (top right), the URL and the date, so each result is tied to the build you actually saw.
 
-**UAT passes when** scenarios 1–10 and 7b pass on both iPhone and Android (11 and 12 recommended), with no lost clips other than the documented crash case.
+**UAT passes when** scenarios 0–10 and 7b pass on both iPhone and Android (11 and 12 recommended), with no lost clips other than the documented crash case.

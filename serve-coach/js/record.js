@@ -23,6 +23,9 @@ const fmtTime = (ms) => {
 const fmtMB = (b) => (b / 1e6 >= 10 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + " MB";
 const sideName = (s) => (s === "ad" ? "Ad" : s === "deuce" ? "Deuce" : "–");
 const camName = (c) => (c && c.facing === "user" ? "Front" : "Rear");
+// Shown whenever a clip was cut off and not kept (reload, closed browser, failed save).
+const CUT_OFF_MSG =
+  "Your last clip was cut off before it could be saved, so it wasn’t kept. Please record it again.";
 const when = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export function initRecord({ debug, openClip }) {
@@ -215,7 +218,8 @@ export function initRecord({ debug, openClip }) {
   }
 
   /* ---------- hands-free countdown (recording starts only at zero) ---------- */
-  let timerSec = +(localStorage.getItem("sc-rec-timer") ?? 3);
+  // Via prefs (same stored value, "0"/"3"/"5"), so blocked storage can't stop the app loading.
+  let timerSec = +(prefs.get("sc-rec-timer") ?? 3);
   if (![0, 3, 5].includes(timerSec)) timerSec = 3;
   const paintTimer = () =>
     document
@@ -226,7 +230,7 @@ export function initRecord({ debug, openClip }) {
     b.addEventListener("click", () => {
       if (counting) return;
       timerSec = +b.dataset.rectimer;
-      localStorage.setItem("sc-rec-timer", String(timerSec));
+      prefs.set("sc-rec-timer", timerSec);
       paintTimer();
     }),
   );
@@ -345,7 +349,7 @@ export function initRecord({ debug, openClip }) {
       msg("No practice in progress yet. Record a clip first.", "");
       return;
     }
-    const clips = await store.getSessionClips(practice.session.id);
+    const clips = await store.getKeptClips(practice.session.id);
     await practice.endSession();
     const total = clips.reduce((n, c) => n + ((c.video && c.video.durationMs) || 0), 0);
     updateButton();
@@ -390,11 +394,22 @@ export function initRecord({ debug, openClip }) {
       $("recBadge").textContent = "REC 0:00";
     }
     if (type === "interrupted") endedBy = detail;
+    if (type === "save-failed") {
+      // The clip was cut off before it could be saved (e.g. the browser was closed or the app
+      // went to the background mid-clip). Same advice as after a reload: record it again.
+      endedBy = null;
+      interruptedWhileAway = false; // don't say "The clip was saved" on return
+      msg(CUT_OFF_MSG, "error");
+    }
     if (type === "clip-saved" && endedBy) {
       msg(
-        endedBy === "camera stopped"
-          ? "Recording stopped because the camera was taken by something else (for example a call). The clip was saved."
-          : "Recording stopped unexpectedly. The clip was saved.",
+        !(detail && detail.id)
+          ? CUT_OFF_MSG
+          : endedBy === "camera stopped"
+            ? "Recording stopped because the camera was taken by something else (for example a call). The clip was saved up to that point."
+            : endedBy === "recorder error"
+              ? "The phone stopped the recording unexpectedly. The clip was saved up to that point. You can record again."
+              : "Recording stopped unexpectedly. The clip was saved up to that point.",
         "error",
       );
       endedBy = null;
@@ -405,7 +420,6 @@ export function initRecord({ debug, openClip }) {
     if (type === "clip-saved" || type === "session") renderClips();
     if (type === "storage-full")
       msg("Storage is almost full, so the clip was stopped and saved.", "error");
-    if (type === "error") msg("Recording error. The clip was stopped and saved.", "error");
     updateButton();
   });
 
@@ -418,11 +432,11 @@ export function initRecord({ debug, openClip }) {
     renderPlan(s, s ? await store.getSessionClips(s.id) : []);
     const ul = $("recClips");
     ul.innerHTML = "";
-    const clips = s ? await store.getSessionClips(s.id) : [];
+    const clips = s ? await store.getKeptClips(s.id) : [];
     if (token !== renderToken) return;
     ul.innerHTML = "";
     $("recEmpty").hidden = clips.length > 0;
-    clips.filter((c) => c.status !== "recording").forEach((c) => ul.appendChild(clipItem(c)));
+    clips.forEach((c) => ul.appendChild(clipItem(c)));
   }
 
   function renderPlan(s, clips) {
@@ -521,7 +535,9 @@ export function initRecord({ debug, openClip }) {
       $("recResume").hidden = true;
       return;
     }
-    const clips = await store.getSessionClips(s.id);
+    // Count only clips that were kept: a clip cut off by a reload is still marked 'recording'
+    // until recovery removes it, and must not be counted (UAT #23: "3 clips", 2 visible).
+    const clips = await store.getKeptClips(s.id);
     if (!clips.length) {
       practice.use(s);
       $("recResume").hidden = true;
@@ -596,7 +612,12 @@ export function initRecord({ debug, openClip }) {
       if (counting) cancelCountdown(); // never start a clip in the background
       if (practice.state === "recording") {
         interruptedWhileAway = true;
-        await stopClip("app went to the background", true);
+        const kept = await stopClip("app went to the background", true);
+        if (!kept && interruptedWhileAway) {
+          // Nothing could be kept (no video yet, or the save failed): never claim it was saved.
+          interruptedWhileAway = false;
+          msg(CUT_OFF_MSG, "error");
+        }
       } else if (practice.state === "starting") {
         await stopClip("app went to the background", true); // cancels the start
       }

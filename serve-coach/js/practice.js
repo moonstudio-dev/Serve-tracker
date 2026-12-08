@@ -96,7 +96,7 @@ export function initPractice({ onStart, getHand = () => null }) {
   async function enter() {
     paint();
     const s = await store.getActiveSession();
-    const clips = s ? await store.getSessionClips(s.id) : [];
+    const clips = s ? await store.getKeptClips(s.id) : []; // not a cut-off clip
     $("pResume").hidden = !clips.length;
     if (clips.length) {
       $("pResumeText").textContent =

@@ -169,8 +169,12 @@ export class PracticeSession {
       this.rec = new ClipRecorder(stream, {
         onChunk: (blob, seq) => this.saveChunk(blob, seq),
         onError: (err) => {
-          this.emit("error", err);
-          this.stopClip("recording error: " + (err && err.name));
+          // Only a failure while recording is a genuine recorder error. Errors that arrive while
+          // the clip is already being stopped, saved or discarded (app backgrounded, browser
+          // closed, page reloading) are a side effect of that interruption and are not reported.
+          if (this.state !== "recording") return;
+          this.emit("interrupted", "recorder error");
+          this.stopClip("recording error: " + (err && err.name), true);
         },
         onEnded: (why) => {
           if (this.state === "recording") {
@@ -332,6 +336,7 @@ export class PracticeSession {
       const rec = this.rec;
       const stopPerf = performance.now();
       let saved = null;
+      let finalWritten = false; // clip status is 'saved'/'interrupted' in the database
       try {
         try {
           await rec.stop();
@@ -368,6 +373,7 @@ export class PracticeSession {
           };
           saved = { ...c, ...changes };
           await store.updateClip(c.id, changes);
+          finalWritten = true;
           try {
             await store.finalizeClipData(c.id);
           } catch (error) {
@@ -376,9 +382,20 @@ export class PracticeSession {
           }
         }
       } catch (e) {
-        // Couldn't write the final details (e.g. storage full). The video and movement already
-        // saved stay; the clip is recovered as interrupted on next launch. Never stay stuck.
-        this.emit("error", e);
+        // Couldn't write the final details (e.g. storage full, or the browser closed the
+        // database while the app was in the background). Partial clips aren't kept, so the
+        // clip is removed now (or by recovery on next launch) and the player is asked to
+        // record it again. If only the extra write-error note failed, the clip is saved.
+        // Never stay stuck.
+        if (!finalWritten) {
+          saved = null;
+          try {
+            await store.deleteClip(c);
+          } catch (x) {
+            /* removed by store.recoverUnfinishedClips() on next launch */
+          }
+          this.emit("save-failed", e);
+        }
       } finally {
         if (this.releaseLock) this.releaseLock();
         this.releaseLock = null;
