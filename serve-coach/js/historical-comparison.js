@@ -29,7 +29,7 @@ export function initHistoricalComparison(host, chooseUpload) {
   host.before(panel);
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = new URL("../historical-comparison.css?v=1.7.7", import.meta.url).href;
+  link.href = new URL("../historical-comparison.css?v=1.7.8", import.meta.url).href;
   document.head.append(link);
   const q = (selector) => panel.querySelector(selector);
   q("[data-upload]").addEventListener("click", chooseUpload);
@@ -385,3 +385,4 @@ export function initHistoricalComparison(host, chooseUpload) {
   window.addEventListener("pagehide", clear);
   return { render, clear };
 }
+

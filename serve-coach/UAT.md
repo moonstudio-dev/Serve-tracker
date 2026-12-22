@@ -4,9 +4,9 @@
 **Devices:** iPhone (Safari), Android (Chrome); desktop Chrome for replay only.
 **Before you start:** phone charged above 50%, at least 1 GB free storage, tripod, a court (or a space with room for your full serve). Check the version: add `?debug=1` to the URL; the debug panel shows `app v…`.
 
-Mark each scenario **Pass**, **Fail** or **N/A**. For any Fail, note the device, what you did, what happened, and send a screenshot or the debug JSON (`?debug=1` › Copy).
+Mark each scenario **Pass**, **Fail** or **N/A**. For any Fail, note the device, what you did and what happened. If needed use `?debug=1` › Copy diagnostics: the JSON excludes camera thumbnails but includes device details and pose coordinates. Review it before sharing, and never send screenshots or clips containing identifiable people without their permission. A text report is sufficient.
 
-Scope reminder: MVP1 records and replays practice clips with the movement skeleton. It does not count serves, detect good or bad serves, score technique or give AI coaching.
+Scope reminder: this beta records and replays practice clips with the movement skeleton. Experimental 2D movement analysis is not a validated technique assessment. It does not count serves, detect good or bad serves, score technique or provide personalised AI coaching.
 
 ---
 
@@ -89,6 +89,8 @@ Scope reminder: MVP1 records and replays practice clips with the movement skelet
 1. Delete one clip (two taps). End a practice and delete it from Progress (two taps).
 
 **Expected:** nothing is deleted on a single tap; deleted clips are gone after reload; other clips are untouched.
+
+3. With two saved clips, open clip A and tap Delete once. Return to Progress and immediately open clip B before the four-second confirmation expires. Tap Delete once on B. Both clips must still be present; the confirmation must refer only to clip B and a second tap must be required to delete B.
 
 ### 11. Next day
 1. Without using the app, wait at least one day. Reopen it.

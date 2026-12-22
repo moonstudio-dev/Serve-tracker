@@ -61,14 +61,6 @@ export function resolveServingArm(clip, session, profile) {
   );
 }
 
-export function extensionInsight(angle) {
-  if (!Number.isFinite(angle) || angle < 0 || angle > 180) return null;
-  if (angle >= 165) return "Clean full arm extension at contact!";
-  if (angle >= 145)
-    return "Solid contact, but reaching higher for full extension will unlock extra power.";
-  return "Bent-arm contact detected. Toss higher and hit at peak reach to clear the net.";
-}
-
 function point(frame, index, width, height) {
   const kp = frame?.kp;
   if (
@@ -207,7 +199,6 @@ export function analyzeServeContact(frames, { width, height, arm, offsetMs = 0 }
     contactFrameIndex,
     contactTimestamp,
     elbowAngle: hit.angle,
-    insight: extensionInsight(hit.angle),
     metersPerPixel,
     handSpeedMph: speed === null ? null : speed * MPH,
     handSpeedKmh: speed === null ? null : speed * 3.6,
@@ -251,3 +242,4 @@ export function estimateForwardSwingSpeed(frames, { width, height, arm, offsetMs
     metersPerPixel: mpp,
   };
 }
+

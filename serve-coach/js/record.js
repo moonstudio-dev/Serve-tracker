@@ -128,7 +128,7 @@ export function initRecord({ debug, openClip }) {
   }
   function tryAgain() {
     // Only a tracking reload gets the minimum loading time; a camera restart has its own messages.
-    if (preview.on && preview.trackingFailed) {
+    if (preview.cameraOn && preview.trackingFailed) {
       retryUntil = performance.now() + RETRY_MIN_MS;
       retried = true;
     }
@@ -178,7 +178,7 @@ export function initRecord({ debug, openClip }) {
     }
     $("recInfoText").textContent =
       trackState === "on"
-        ? "Body tracking is on. Clips you record now include movement data for replay and coaching."
+        ? "Body tracking is on. Movement data can be saved for replay while your body is visible."
         : trackState === "none"
           ? "Tracking is on, but it can’t see you. Step into the picture so your whole body shows, from head to feet."
           : trackState === "loading"
@@ -353,7 +353,7 @@ export function initRecord({ debug, openClip }) {
       if (res.cancelled) return updateButton();
       if (res.warning) msg(res.warning + " Long clips may not fit.", "error");
       else if (!preview.ready)
-        msg("Recording without body tracking. This clip will have no movement data.", "");
+        msg("Body tracking is not ready. This clip may have incomplete or no movement data.", "");
     } catch (e) {
       if (e instanceof StorageLowError)
         msg(
@@ -580,9 +580,11 @@ export function initRecord({ debug, openClip }) {
       if (active && document.visibilityState === "visible")
         preview.start(facing).then(updateButton);
     }
+    if (type === "clip-saved" && detail && detail.stopReason === "storage almost full")
+      msg("Storage is almost full, so recording was stopped. The clip was saved.", "error");
     if (type === "clip-saved" || type === "session") renderClips();
     if (type === "storage-full")
-      msg("Storage is almost full, so the clip was stopped and saved.", "error");
+      msg("Storage is almost full. Stopping the clip and checking whether it can be saved.", "error");
     updateButton();
   });
 
@@ -637,7 +639,7 @@ export function initRecord({ debug, openClip }) {
     if (c.poses && c.poses.tracking === false && !c.poses.frames) {
       const f = document.createElement("span");
       f.className = "clip-flag";
-      f.textContent = "No movement data (tracking was off)";
+      f.textContent = "No movement data";
       li.appendChild(f);
     }
     if (c.status && c.status.startsWith("interrupted")) {
@@ -778,10 +780,13 @@ export function initRecord({ debug, openClip }) {
     if (document.hidden) {
       if (counting) cancelCountdown(); // never start a clip in the background
       if (practice.state === "recording") {
-        interruptedWhileAway = true;
         const kept = await stopClip("app went to the background", true);
-        if (!kept && interruptedWhileAway) {
-          // Nothing could be kept (no video yet, or the save failed): never claim it was saved.
+        if (kept) {
+          // A fast switch back may occur before the recording's final writes
+          // complete. Only announce success once the saved clip actually exists.
+          if (document.hidden || !active) interruptedWhileAway = true;
+          else msg("Recording stopped when the app went into the background. The clip was saved.", "error");
+        } else {
           interruptedWhileAway = false;
           msg(CUT_OFF_MSG, "error");
         }

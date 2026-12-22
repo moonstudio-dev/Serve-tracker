@@ -14,7 +14,7 @@ export const COACH_TOPICS = Object.freeze([
     fix: [
       "Keep the tossing arm reaching up until the hitting arm starts swinging up to the ball.",
       "Hit up and out at full reach, not down at the ball.",
-      "Aim for clear height over the net, roughly 2 to 3 feet above the tape on a practice serve.",
+      "Practise a comfortable margin over the net. The appropriate height depends on the type of serve and your technique.",
     ],
     drill:
       "Head-still serves: after contact, keep your eyes on the contact spot for a count of one before looking at the target.",
@@ -49,7 +49,7 @@ export const COACH_TOPICS = Object.freeze([
       "Toss just high enough that you can load your legs and swing smoothly without waiting.",
     ],
     drill:
-      "Trophy freeze: shadow serve, hold the trophy position for one second to check balance and knee bend, then drive up and swing.",
+      "Trophy freeze (shadow only, without a ball): pause briefly in a comfortable trophy position to check balance, then complete a relaxed swing.",
   },
   {
     key: "wrist",
@@ -78,7 +78,7 @@ export const COACH_TOPICS = Object.freeze([
       "Release around head height and keep the arm reaching up after the ball leaves your hand.",
     ],
     drill:
-      "Target toss: lay a racket on the ground just inside the baseline in front of you and toss without swinging. The ball should land on the strings.",
+      "Target toss: choose a safe target on the ground in front of your front foot and slightly towards your hitting-arm side. Practise tossing without swinging; aim for consistent placement rather than a fixed height.",
   },
 ]);
 
@@ -106,3 +106,4 @@ export function topicAnswerText(key) {
   if (!t) return "";
   return [`Key causes: ${t.causes.join(" ")}`, `Technique fix: ${t.fix.join(" ")}`, `Drill to try: ${t.drill}`].join(" ");
 }
+

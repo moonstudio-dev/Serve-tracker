@@ -66,7 +66,7 @@ export class Preview {
   retry() {
     if (!this.wantOn) return;
     // Camera fine, tracking failed: load tracking again without restarting the camera.
-    if (this.on && this.trackingFailed) this.startTracking(this.token);
+    if (this.cameraOn && this.trackingFailed) this.startTracking(this.token);
     else this.start(this.facing);
   }
 
@@ -101,7 +101,14 @@ export class Preview {
   }
   /** Camera picture available (tracking may or may not be running). */
   get cameraOn() {
-    return this.on && !!this.info && this.video.videoWidth > 0;
+    return (
+      this.on &&
+      !!this.info &&
+      isCameraActive() &&
+      !!this.video.srcObject &&
+      this.video.srcObject.getVideoTracks().some((track) => track.readyState === "live") &&
+      this.video.videoWidth > 0
+    );
   }
   get stream() {
     return this.video.srcObject;
@@ -110,14 +117,29 @@ export class Preview {
   /** Start (or restart with another camera). Resolves true when the camera and tracking run. */
   async start(facing = this.facing) {
     this.wantOn = true;
-    if (this.on && facing === this.facing) return true;
+    if (facing === this.facing && this.cameraOn) return true;
+    if (facing === this.facing && this.starting) return this.starting;
     if (this.on) this.stop(true);
     this.facing = facing;
     this.on = true;
     const token = ++this.token;
+    const starting = this.openCamera(facing, token);
+    this.starting = starting;
+    try {
+      return await starting;
+    } finally {
+      if (this.starting === starting) this.starting = null;
+    }
+  }
+
+  async openCamera(facing, token) {
     this.setStatus("Starting camera…");
     const res = await startCamera(this.video, facing);
-    if (token !== this.token || res.code === "Cancelled") return false;
+    if (token !== this.token) return false;
+    if (res.code === "Cancelled") {
+      this.on = false;
+      return false;
+    }
     if (!res.ok) {
       this.on = false;
       this.debug.note("camera error " + res.code);
@@ -125,6 +147,19 @@ export class Preview {
       return false;
     }
     this.info = res.info;
+    const tracks = this.video.srcObject.getVideoTracks();
+    const ended = () => {
+      if (token !== this.token || this.cameraOn) return;
+      this.trackAttempt++;
+      this.starting = null;
+      this.looping = false;
+      stopPoseLoop();
+      this.overlay.clear();
+      this.setStatus("Camera stopped. Tap Try again to restart it.", "error", true);
+      this.debug.note("camera track ended");
+    };
+    tracks.forEach((track) => track.addEventListener("ended", ended));
+    this.removeEnded = () => tracks.forEach((track) => track.removeEventListener("ended", ended));
     this.debug.note(
       "camera on " +
         res.info.videoWidth +
@@ -230,6 +265,9 @@ export class Preview {
   stop(keepWanted = false) {
     if (!keepWanted) this.wantOn = false;
     this.token++;
+    this.starting = null;
+    if (this.removeEnded) this.removeEnded();
+    this.removeEnded = null;
     if (!this.on && !isCameraActive()) return;
     this.on = false;
     this.info = null;

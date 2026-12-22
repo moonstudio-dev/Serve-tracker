@@ -77,9 +77,11 @@ async function openStream(facing) {
   for (let i = 0; i < list.length; i++) {
     try {
       const s = await navigator.mediaDevices.getUserMedia(list[i]);
-      lastAttempt = [side + " camera required", side + " camera preferred", "any camera"][i];
-      lastRequest = list[i];
-      return s;
+        return {
+          stream: s,
+          attempt: [side + " camera required", side + " camera preferred", "any camera"][i],
+          constraints: list[i],
+        };
     } catch (error) {
       // Only "this camera/setting doesn't exist" moves on to the next attempt.
       // Permission refusals and busy cameras are reported straight away.
@@ -107,14 +109,29 @@ export async function startCamera(videoEl, facing = "environment") {
   try {
     if (!isCameraActive()) {
       const gen = generation;
-      if (!pending)
-        pending = openStream(facing).finally(() => {
-          pending = null;
-        });
-      const s = await pending;
-      if (gen !== generation) {
-        // stopCamera() was called while we waited
-        s.getTracks().forEach((t) => t.stop());
+      // Never reuse a getUserMedia promise from before stopCamera(), even if it has
+      // not resolved yet. A cancelled request owns and releases its own stream.
+      if (!pending || pending.gen !== gen || pending.facing !== facing) {
+        const request = { gen, facing, promise: null };
+        request.promise = openStream(facing)
+          .then((result) => {
+            if (gen !== generation || pending !== request) {
+              result.stream.getTracks().forEach((t) => t.stop());
+              return null;
+            }
+            lastAttempt = result.attempt;
+            lastRequest = result.constraints;
+            stream = result.stream;
+            return result.stream;
+          })
+          .finally(() => {
+            // A late request must not clear the next generation's pending request.
+            if (pending === request) pending = null;
+          });
+        pending = request;
+      }
+      const s = await pending.promise;
+      if (gen !== generation || !s) {
         return { ok: false, code: "Cancelled", message: "" };
       }
       stream = s;

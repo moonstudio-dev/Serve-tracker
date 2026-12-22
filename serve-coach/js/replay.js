@@ -74,12 +74,13 @@ export function initReplay({ onDeleted } = {}) {
     wantedPoseMs = null,
     wantedToss = false,
     realign = false;
+  let armTimer = null, armedClipId = null;
 
   const movement = document.createElement("section");
   movement.className = "block";
   movement.innerHTML = `<h2 class="sec-h">Movement in replay</h2>
     <div class="rp-wrist-reading" aria-live="polite">
-      <h3 class="rp-wrist-heading">Estimated wrist speed</h3>
+      <h3 class="rp-wrist-heading">Estimated wrist speed (experimental)</h3>
       <p id="rpWrist"></p>
       <p class="rec-label" id="rpWristContext"></p>
     </div>
@@ -123,13 +124,15 @@ export function initReplay({ onDeleted } = {}) {
         : "Speed estimate unavailable";
     $("rpWristContext").textContent =
       summary.kind === "estimated-speed"
-        ? "At estimated overhead reach"
+        ? (analysis.metrics.swingSpeed?.method?.startsWith("peak forward-swing")
+          ? "During estimated forward wrist movement"
+          : "At estimated overhead reach")
         : summary.kind === "relative-motion"
           ? `Peak wrist movement: ${bands[summary.band]}. Tracking does not support an mph estimate.`
           : "Continuous serving-wrist and torso tracking are needed.";
     $("rpWristNote").textContent =
       summary.kind === "estimated-speed"
-        ? "Approximate 2D wrist estimate using an assumed 0.50 m torso. Not measured racket or ball speed; overhead reach is not verified ball contact."
+        ? "Unvalidated 2D wrist estimate using an assumed 0.50 m torso. Not measured racket or ball speed; overhead reach is not verified ball contact."
         : summary.kind === "relative-motion"
           ? "Relative movement within this recording only—not physical speed, acceleration or a skill rating."
           : "";
@@ -491,6 +494,7 @@ export function initReplay({ onDeleted } = {}) {
 
   let mediaController;
   function release() {
+    resetDeleteArm();
     mediaController?.abort();
     syncId++;
     video.pause();
@@ -652,22 +656,26 @@ export function initReplay({ onDeleted } = {}) {
   }
 
   /* ---------- delete (two taps, no browser popup) ---------- */
-  let armTimer = null;
-  $("rpDelete").addEventListener("click", async () => {
-    const b = $("rpDelete");
-    if (!b.classList.contains("armed")) {
-      b.classList.add("armed");
-      b.textContent = "Tap again to delete this clip";
-      armTimer = setTimeout(() => {
-        b.classList.remove("armed");
-        b.textContent = "Delete clip";
-      }, 4000);
-      return;
-    }
+  function resetDeleteArm() {
     clearTimeout(armTimer);
+    armTimer = null;
+    armedClipId = null;
+    const b = $("rpDelete");
     b.classList.remove("armed");
     b.textContent = "Delete clip";
-    if (!clip) return;
+  }
+  $("rpDelete").addEventListener("click", async () => {
+    const b = $("rpDelete");
+    if (!clip || b.disabled) return;
+    if (armedClipId !== clip.id || !b.classList.contains("armed")) {
+      resetDeleteArm();
+      armedClipId = clip.id;
+      b.classList.add("armed");
+      b.textContent = "Tap again to delete this clip";
+      armTimer = setTimeout(resetDeleteArm, 4000);
+      return;
+    }
+    resetDeleteArm();
     const gone = clip;
     leave();
     await store.deleteClip(gone);
@@ -694,3 +702,4 @@ export function initReplay({ onDeleted } = {}) {
     leave,
   };
 }
+
