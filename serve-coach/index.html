@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="1.7.7">
+<html lang="en" data-version="1.7.8">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -359,6 +359,7 @@ svg{display:block}
 .pos-opt svg{width:100%;max-width:150px;height:auto;color:var(--ink)}
 .pos-opt b{font-size:1.1rem}.pos-opt span{font-size:.8rem;color:var(--ink-2);line-height:1.3}
 .pos-opt[aria-pressed="true"]{box-shadow:0 0 0 3px var(--ball);background:var(--surface)}
+.pos-opt[aria-pressed="true"] b::after{content:' ✓';color:var(--grass)}
 .p-stepper{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:12px;margin-top:12px}
 .p-step{width:52px;height:52px;border-radius:50%;border:0;background:var(--surface-2);color:var(--ink);font-size:1.6rem;font-weight:700;cursor:pointer;box-shadow:0 0 0 1.5px var(--rule)}
 .p-step:disabled{opacity:.4}
@@ -389,9 +390,9 @@ svg{display:block}
 .rp-bar input{width:100%;accent-color:var(--ball)}
 .rp-time{font-variant-numeric:tabular-nums;font-size:.875rem}
 .rp-row{display:flex;gap:8px;justify-content:center}
-.rp-row .btn{padding:8px 14px;font-size:.875rem;min-height:0}
+.rp-row .btn{padding:8px 14px;font-size:.875rem;min-height:48px}
 .rp-toggles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.rp-tog{min-height:44px;border-radius:999px;border:0;font-weight:700;background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3);cursor:pointer}
+.rp-tog{min-height:48px;border-radius:999px;border:0;font-weight:700;background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3);cursor:pointer}
 .rp-tog[aria-pressed="true"]{background:var(--ball);color:#0B1426;box-shadow:none}
 .rp-tog:disabled,.rp-screen button:disabled,.rp-screen input:disabled{opacity:.45}
 .rp-save{min-height:56px;font-size:1.125rem;width:auto;min-width:min(72%,260px);padding-inline:32px;justify-self:center;align-self:center;margin-inline:auto}
@@ -527,46 +528,46 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
 <!-- version:start -->
 <script type="importmap">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=1.7.7",
-  "./js/backup-controls.js": "./js/backup-controls.js?v=1.7.7",
-  "./js/camera.js": "./js/camera.js?v=1.7.7",
-  "./js/coach-qa.js": "./js/coach-qa.js?v=1.7.7",
-  "./js/coaching-insights.js": "./js/coaching-insights.js?v=1.7.7",
-  "./js/contact-analysis.js": "./js/contact-analysis.js?v=1.7.7",
-  "./js/debug.js": "./js/debug.js?v=1.7.7",
-  "./js/features.js": "./js/features.js?v=1.7.7",
-  "./js/historical-comparison.js": "./js/historical-comparison.js?v=1.7.7",
-  "./js/journal.js": "./js/journal.js?v=1.7.7",
-  "./js/journal-export.js": "./js/journal-export.js?v=1.7.7",
-  "./js/labels.js": "./js/labels.js?v=1.7.7",
-  "./js/library.js": "./js/library.js?v=1.7.7",
-  "./js/movement-analysis.js": "./js/movement-analysis.js?v=1.7.7",
-  "./js/notes.js": "./js/notes.js?v=1.7.7",
-  "./js/overlay.js": "./js/overlay.js?v=1.7.7",
-  "./js/phase-comparison.js": "./js/phase-comparison.js?v=1.7.7",
-  "./js/phase-reference.js": "./js/phase-reference.js?v=1.7.7",
-  "./js/pose.js": "./js/pose.js?v=1.7.7",
-  "./js/pose-timeline.js": "./js/pose-timeline.js?v=1.7.7",
-  "./js/practice.js": "./js/practice.js?v=1.7.7",
-  "./js/practice-backup.js": "./js/practice-backup.js?v=1.7.7",
-  "./js/practice-data.js": "./js/practice-data.js?v=1.7.7",
-  "./js/preview.js": "./js/preview.js?v=1.7.7",
-  "./js/progress-coaching.js": "./js/progress-coaching.js?v=1.7.7",
-  "./js/record.js": "./js/record.js?v=1.7.7",
-  "./js/recorder.js": "./js/recorder.js?v=1.7.7",
-  "./js/replay.js": "./js/replay.js?v=1.7.7",
-  "./js/replay-metrics.js": "./js/replay-metrics.js?v=1.7.7",
-  "./js/save-video.js": "./js/save-video.js?v=1.7.7",
-  "./js/serve-phases.js": "./js/serve-phases.js?v=1.7.7",
-  "./js/session.js": "./js/session.js?v=1.7.7",
-  "./js/session-progress.js": "./js/session-progress.js?v=1.7.7",
-  "./js/store.js": "./js/store.js?v=1.7.7",
-  "./js/swing-arc.js": "./js/swing-arc.js?v=1.7.7",
-  "./js/training.js": "./js/training.js?v=1.7.7",
-  "./js/upload-media.js": "./js/upload-media.js?v=1.7.7"
+  "./js/app.js": "./js/app.js?v=1.7.8",
+  "./js/backup-controls.js": "./js/backup-controls.js?v=1.7.8",
+  "./js/camera.js": "./js/camera.js?v=1.7.8",
+  "./js/coach-qa.js": "./js/coach-qa.js?v=1.7.8",
+  "./js/coaching-insights.js": "./js/coaching-insights.js?v=1.7.8",
+  "./js/contact-analysis.js": "./js/contact-analysis.js?v=1.7.8",
+  "./js/debug.js": "./js/debug.js?v=1.7.8",
+  "./js/features.js": "./js/features.js?v=1.7.8",
+  "./js/historical-comparison.js": "./js/historical-comparison.js?v=1.7.8",
+  "./js/journal.js": "./js/journal.js?v=1.7.8",
+  "./js/journal-export.js": "./js/journal-export.js?v=1.7.8",
+  "./js/labels.js": "./js/labels.js?v=1.7.8",
+  "./js/library.js": "./js/library.js?v=1.7.8",
+  "./js/movement-analysis.js": "./js/movement-analysis.js?v=1.7.8",
+  "./js/notes.js": "./js/notes.js?v=1.7.8",
+  "./js/overlay.js": "./js/overlay.js?v=1.7.8",
+  "./js/phase-comparison.js": "./js/phase-comparison.js?v=1.7.8",
+  "./js/phase-reference.js": "./js/phase-reference.js?v=1.7.8",
+  "./js/pose.js": "./js/pose.js?v=1.7.8",
+  "./js/pose-timeline.js": "./js/pose-timeline.js?v=1.7.8",
+  "./js/practice.js": "./js/practice.js?v=1.7.8",
+  "./js/practice-backup.js": "./js/practice-backup.js?v=1.7.8",
+  "./js/practice-data.js": "./js/practice-data.js?v=1.7.8",
+  "./js/preview.js": "./js/preview.js?v=1.7.8",
+  "./js/progress-coaching.js": "./js/progress-coaching.js?v=1.7.8",
+  "./js/record.js": "./js/record.js?v=1.7.8",
+  "./js/recorder.js": "./js/recorder.js?v=1.7.8",
+  "./js/replay.js": "./js/replay.js?v=1.7.8",
+  "./js/replay-metrics.js": "./js/replay-metrics.js?v=1.7.8",
+  "./js/save-video.js": "./js/save-video.js?v=1.7.8",
+  "./js/serve-phases.js": "./js/serve-phases.js?v=1.7.8",
+  "./js/session.js": "./js/session.js?v=1.7.8",
+  "./js/session-progress.js": "./js/session-progress.js?v=1.7.8",
+  "./js/store.js": "./js/store.js?v=1.7.8",
+  "./js/swing-arc.js": "./js/swing-arc.js?v=1.7.8",
+  "./js/training.js": "./js/training.js?v=1.7.8",
+  "./js/upload-media.js": "./js/upload-media.js?v=1.7.8"
 }}
 </script>
-<script type="module" src="js/app.js?v=1.7.7"></script>
+<script type="module" src="js/app.js?v=1.7.8"></script>
 <!-- version:end -->
 </head>
 <body>
@@ -574,7 +575,7 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
   <a class="mark" href="#home" aria-label="Ace.Tennis home">
     <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#D8F23A" stroke="#1B2A05" stroke-width="1.5"/><path d="M4.5 5.5c4 3 4 12 0 15M21.5 5.5c-4 3-4 12 0 15" fill="none" stroke="#fff" stroke-width="2"/></svg>
     Ace.Tennis</a>
-  <span class="app-ver" title="App version">v1.7.7</span>
+  <span class="app-ver" title="App version">v1.7.8</span>
 </div></header>
 
 <main class="wrap">
@@ -594,11 +595,12 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
     <p class="empty" id="homeRecent">No practice sessions yet.</p>
   </div>
   <div class="card">
-    <h2 class="sec-h">Latest coaching insight</h2>
-    <p class="empty" id="homeInsight">Insights appear after a session with enough reliable footage to analyse.</p>
+    <h2 class="sec-h">Latest movement observation</h2>
+    <p class="kicker">Experimental 2D observations, not validated technique assessments or personalised coaching.</p>
+    <p class="empty" id="homeInsight">Observations appear after a session with enough usable tracking data.</p>
   </div>
   <a class="btn btn-quiet btn-block" href="#progress">See your progress</a>
-  <p class="notice">Your practice data stays on this phone. Clearing your browser data or losing the phone can delete it.</p>
+  <p class="notice">Practice videos, movement data and notes are stored in this browser; Ace.Tennis does not upload them. Loading the app uses internet requests for the tracking model, libraries and fonts. Your browser may clear local data, so save important videos separately. Only record people who have agreed to be filmed.</p>
 </section>
 
 <!-- ================= SETUP ================= -->
@@ -829,6 +831,7 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
     <p class="lib-tip" id="libTip" hidden><b>On iPhone, recordings aren’t guaranteed to be kept.</b> Safari didn’t give this site protected storage, so it may clear saved videos, for example if the phone runs short of space or you don’t use the site for a while. Opening Ace.Tennis from the Home Screen (Share › Add to Home Screen) may lower this risk; recordings already saved in Safari might not appear there.</p>
   </div>
 
+  <p class="notice">Experimental movement analysis: 2D estimates have not been validated against coach-annotated serves. Comparisons and general tips are not professional coaching or technique scores.</p>
   <div class="block" id="coach"></div>
 
 
@@ -848,9 +851,10 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
 </main>
 
 <!-- ================= #26 FIRST-LAUNCH SAFETY CARD (shown once, until "OK, got it") ================= -->
-<dialog class="safety" id="safety" aria-labelledby="safetyH" aria-describedby="safetyText">
+<dialog class="safety" id="safety" aria-labelledby="safetyH" aria-describedby="safetyText safetyConsent">
   <h2 id="safetyH">Before you serve</h2>
   <p id="safetyText">Warm up first: easy shoulder, arm and leg movements. Stop if you feel pain. Check your court area is clear, and keep your phone and tripod out of the way of your swing.</p>
+  <p id="safetyConsent">Only record people who have agreed to be filmed.</p>
   <button class="btn btn-ball btn-block" type="button" id="safetyOk" autofocus>OK, got it</button>
 </dialog>
 
@@ -861,3 +865,4 @@ body.cam-mode::before,body.cam-mode .bar{display:none}
 </div></nav>
 </body>
 </html>
+

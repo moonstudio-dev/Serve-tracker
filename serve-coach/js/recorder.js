@@ -36,8 +36,8 @@ export function pickMime() {
  *   onStart(startPerf)  performance.now() when recording actually began (pose timestamps use this)
  *   onError(error)
  *   onEnded(reason)     recording ended without stop() (camera taken by another app, call, etc.)
- * stop() resolves after the last chunk has been delivered, or after a few seconds if the browser
- * never reports the end (seen when a phone backgrounds the page mid-recording).
+ * stop() resolves true only after the last chunk and a stop event, or false after
+ * a few seconds if the browser never confirms the end.
  */
 export class ClipRecorder {
   constructor(stream, { onChunk, onStart, onError, onEnded } = {}) {
@@ -122,8 +122,20 @@ export class ClipRecorder {
         /* already stopping */
       }
     }
-    if (this._stopped)
-      await Promise.race([this._stopped, new Promise((r) => setTimeout(r, STOP_TIMEOUT_MS))]);
+    const confirmed = this._stopped
+      ? await Promise.race([
+          this._stopped.then(() => true),
+          new Promise((r) => setTimeout(() => r(false), STOP_TIMEOUT_MS)),
+        ])
+      : false;
+    if (this.mr) {
+      // The stop event (when it arrives) follows the last dataavailable event.
+      // If we timed out, don't let late callbacks escape into another recording.
+      this.mr.ondataavailable = null;
+      this.mr.onstart = null;
+      this.mr.onstop = null;
+      this.mr.onerror = null;
+    }
     if (this.stream)
       this.stream.getVideoTracks().forEach((t) => t.removeEventListener("ended", this._trackEnded));
     if (this.wake) {
@@ -134,5 +146,6 @@ export class ClipRecorder {
       }
       this.wake = null;
     }
+    return confirmed;
   }
 }

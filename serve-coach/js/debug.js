@@ -4,7 +4,7 @@
  *
  * Shows, in one place, everything needed to compare devices: camera dimensions and
  * orientation, display sizes, object-fit and the crop mapping, the backend, FPS, and
- * MoveNet keypoints with confidence scores. "Copy" puts it all on the clipboard as JSON.
+ * MoveNet keypoints with confidence scores. "Copy diagnostics" copies JSON without camera thumbnails.
  * Session state, detection events and recording status are added in later stages.
  */
 
@@ -43,7 +43,7 @@ export function initDebug({ getTarget, minScore, cameraTest }) {
   panel.id = "debugPanel";
   panel.setAttribute("aria-hidden", "true");
   panel.innerHTML =
-    '<div class="dbg-bar"><b>Debug</b><button type="button" data-a="check">Model check</button><button type="button" data-a="camtest">Camera test</button><button type="button" data-a="copy">Copy</button><button type="button" data-a="hide">Hide</button></div><div class="dbg-check" hidden></div><pre></pre>';
+    '<div class="dbg-bar"><b>Debug</b><button type="button" data-a="check">Model check</button><button type="button" data-a="camtest">Camera test</button><button type="button" data-a="copy">Copy diagnostics</button><button type="button" data-a="hide">Hide</button></div><div class="dbg-check" hidden></div><pre></pre>';
   document.body.appendChild(panel);
   const pre = panel.querySelector("pre");
   const checkBox = panel.querySelector(".dbg-check");
@@ -222,7 +222,8 @@ export function initDebug({ getTarget, minScore, cameraTest }) {
       e.target.textContent = "Camera test";
     }
     if (a === "copy") {
-      const text = JSON.stringify(snapshot(), null, 1);
+      // Model and camera checks contain local image thumbnails. Exclude them from anything copied.
+      const text = JSON.stringify(snapshot(), (key, value) => key === "thumb" ? undefined : value, 1);
       try {
         await navigator.clipboard.writeText(text);
         e.target.textContent = "Copied";
@@ -231,7 +232,7 @@ export function initDebug({ getTarget, minScore, cameraTest }) {
         e.target.textContent = "Select text";
       }
       setTimeout(() => {
-        e.target.textContent = "Copy";
+        e.target.textContent = "Copy diagnostics";
       }, 1500);
     }
   });
@@ -248,3 +249,4 @@ export function initDebug({ getTarget, minScore, cameraTest }) {
     note,
   };
 }
+

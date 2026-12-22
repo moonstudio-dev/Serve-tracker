@@ -1,4 +1,7 @@
 """Run from the repo root: python3 serve-coach/tests/lifecycle_test.py .
+Install Playwright and its Chromium with: python3 -m pip install playwright;
+python3 -m playwright install --with-deps chromium.
+Set CHROMIUM_EXECUTABLE to use an existing Chromium/Chrome instead.
 Headless check of v1.7.3 fixes: badge, record-without-tracking, start/stop race,
 discard on reload, crash recovery, and the Web Lock guard. Tracking CDN is blocked on purpose.
 v1.7.4: ?notracking=1 test flag (#22), cut-off message instead of "Recording error" (#21),
@@ -15,7 +18,7 @@ v1.7.7 (#31-#34): Try again keeps "Loading tracking…" for >= 1 s and says when
 off pill text "Tracking off · you can still record" (two lines); labelled chips with a swap hint,
 a confirmation for every change, timer locked while recording; "Checking tracking…" after 2 s
 without processed frames (stand-in tracking, section 15)."""
-import subprocess, sys, time, json, socket, pathlib
+import subprocess, sys, time, json, socket, pathlib, os
 from playwright.sync_api import sync_playwright
 
 ROOT = sys.argv[1]
@@ -45,8 +48,15 @@ OFF = "Tracking off · you can still record"   # v1.7.7 #32, founder-approved pi
 
 try:
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=[
-            "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--no-sandbox"])
+        # Default to Playwright's bundled Chromium for reproducible CI; developers can
+        # explicitly select an installed browser with CHROMIUM_EXECUTABLE.
+        launch = {"args": ["--use-fake-device-for-media-stream",
+                           "--use-fake-ui-for-media-stream", "--no-sandbox"]}
+        chromium_executable = os.environ.get("CHROMIUM_EXECUTABLE")
+        if chromium_executable:
+            launch["executable_path"] = chromium_executable
+        print("Chromium:", chromium_executable or p.chromium.executable_path)
+        b = p.chromium.launch(**launch)
         ctx = b.new_context(viewport={"width": 390, "height": 844}, permissions=["camera"])
         ctx.route("**/cdn.jsdelivr.net/**", lambda r: r.abort())          # tracking can't load
         ctx.route("**/fonts.googleapis.com/**", lambda r: r.abort())
@@ -78,8 +88,8 @@ try:
         badge = page.text_content(".app-ver"); ver = page.get_attribute("html", "data-version")
         check("badge matches build", badge == "v" + ver, f"{badge} / {ver}")
         src_html = open(ROOT + "/serve-coach/index.html", encoding="utf-8").read()
-        check("v1.7.7: version is 1.7.7 (badge, build, module URLs), served from this checkout",
-              ver == "1.7.7" and badge == "v1.7.7" and "?v=1.7.7" in src_html and "?v=1.7.6" not in src_html
+        check("v1.7.8: version is 1.7.8 (badge, build, module URLs), served from this checkout",
+              ver == "1.7.8" and badge == "v1.7.8" and "?v=1.7.8" in src_html and "?v=1.7.7" not in src_html and "?v=1.7.6" not in src_html
               and f'data-version="{ver}"' in src_html, f"{badge} / {ver}")
 
         # Set up a practice with camera setup confirmed, then open Record
@@ -408,6 +418,73 @@ try:
         check("#26 setup line visible on Camera setup", page.is_visible("#camera") and page.is_visible("#camSafety")
               and page.text_content("#camSafety").strip() == SETUP_LINE, repr(page.text_content("#camSafety")))
         check("#26 safety card not shown again later", not page.is_visible("#safety"))
+
+        # 13b. End an existing practice explicitly, then replay a saved video-only clip.
+        # Uses the current synthetic session; no real player/video is involved.
+        page.goto(URL + "#record")
+        page.wait_for_function("""() => !document.getElementById('recResume').hidden ||
+            document.getElementById('recBtnL').textContent === 'Start recording'""")
+        if page.is_visible("#recContinue"):
+            page.click("#recContinue")
+        page.wait_for_selector("#recClipsBtn", state="visible")
+        saved_before_end = page.evaluate("""async () => {
+          const s = await import('./js/store.js');
+          const a = await s.getActiveSession();
+          return {id: a.id, count: (await s.getKeptClips(a.id)).length};
+        }""")
+        page.click("#recClipsBtn")
+        page.click("#recEnd")
+        page.wait_for_function("() => !document.getElementById('recSheet').open")
+        ended = page.evaluate("""async (id) => {
+          const s = await import('./js/store.js'); return {
+            active: !!(await s.getActiveSession()),
+            status: (await s.getSession(id)).status,
+            count: (await s.getKeptClips(id)).length
+          };
+        }""", saved_before_end["id"])
+        check("End practice preserves saved clips and clears the active practice",
+              not ended["active"] and ended["status"] != "active"
+              and ended["count"] == saved_before_end["count"], json.dumps(ended))
+        check("End practice confirms next action",
+              "Practice ended" in page.text_content("#recMsg")
+              and page.text_content("#recBtnL") == "Start a new practice")
+
+        page.goto(URL + "#progress")
+        page.wait_for_function("() => document.querySelectorAll('.lib-clip:not([disabled])').length >= 2")
+        playable = page.locator(".lib-clip:not([disabled])")
+        playable.first.click()
+        page.wait_for_selector("#rpDelete:not([disabled])")
+        no_tracking = page.text_content("#rpStatus") or ""
+        check("saved video-only clip replays with an honest no-movement message",
+              "No movement data" in no_tracking and not page.is_disabled("#rpPlay"), repr(no_tracking))
+
+        # 13c. Replay's two-tap delete must be scoped to the clip, not a shared
+        # button state. Arm A, navigate immediately to B, and tap once on B.
+        count_clips = """async () => {
+          const s = await import('./js/store.js');
+          return (await s.listSessions()).flatMap(x => x.clips)
+            .filter(c => c.status !== 'recording').length;
+        }"""
+        total_before = page.evaluate(count_clips)
+        first_title = page.text_content("#rpTitle")
+        page.click("#rpDelete")
+        armed_a = page.locator("#rpDelete").evaluate("b => b.classList.contains('armed')")
+        started = time.monotonic()
+        page.click(".rp-back")
+        page.locator(".lib-clip:not([disabled])").nth(1).click()
+        page.wait_for_selector("#rpDelete:not([disabled])")
+        second_title = page.text_content("#rpTitle")
+        reset_on_b = page.locator("#rpDelete").evaluate("b => !b.classList.contains('armed')")
+        page.click("#rpDelete")
+        elapsed = time.monotonic() - started
+        # Wait briefly for any unintended asynchronous delete to actually occur.
+        page.wait_for_timeout(300)
+        total_after = page.evaluate(count_clips)
+        check("Replay delete confirmation resets across clips inside the 4-second arm window",
+              armed_a and first_title != second_title and elapsed < 4.0 and reset_on_b
+              and total_after == total_before and page.is_visible("#rpDelete"),
+              json.dumps({"a": first_title, "b": second_title, "elapsed": elapsed,
+                          "reset": reset_on_b, "before": total_before, "after": total_after}))
 
         # 14. #26 Storage blocked: the card still shows, the button hides it, no errors or loop.
         ctx2 = b.new_context(viewport={"width": 390, "height": 844})

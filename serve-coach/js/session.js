@@ -160,24 +160,30 @@ export class PracticeSession {
         width: meta.width,
         height: meta.height,
         chunkWrites: [],
+        chunkSizes: new Map(), // only successfully committed video chunks
+        acceptChunks: true,
         poseBuffer: [],
         poseSeq: 0,
         poseFrames: 0,
+        savedPoseFrames: 0,
         writeErrors: [],
       };
 
+      const recordingClip = this.clip;
       this.rec = new ClipRecorder(stream, {
-        onChunk: (blob, seq) => this.saveChunk(blob, seq),
+        // MediaRecorder may deliver a late event after stop timed out. Never let
+        // callbacks from a previous recorder write to (or stop) a different clip.
+        onChunk: (blob, seq) => this.saveChunk(recordingClip, blob, seq),
         onError: (err) => {
           // Only a failure while recording is a genuine recorder error. Errors that arrive while
           // the clip is already being stopped, saved or discarded (app backgrounded, browser
           // closed, page reloading) are a side effect of that interruption and are not reported.
-          if (this.state !== "recording") return;
+          if (this.clip !== recordingClip || this.state !== "recording") return;
           this.emit("interrupted", "recorder error");
           this.stopClip("recording error: " + (err && err.name), true);
         },
         onEnded: (why) => {
-          if (this.state === "recording") {
+          if (this.clip === recordingClip && this.state === "recording") {
             this.emit("interrupted", why);
             this.stopClip(why, true);
           }
@@ -223,16 +229,19 @@ export class PracticeSession {
     }
   }
 
-  saveChunk(blob, seq) {
-    const c = this.clip;
-    if (!c || c.discarded) return;
-    const p = store.putChunk(c.id, seq, blob).catch((err) => {
-      c.writeErrors.push(err.name);
-      if (err.name === "QuotaExceededError") {
-        this.emit("storage-full");
-        this.stopClip("storage full");
-      }
-    });
+  saveChunk(c, blob, seq) {
+    if (this.clip !== c || !c.acceptChunks || c.discarded) return;
+    const p = store.putChunk(c.id, seq, blob)
+      .then(() => c.chunkSizes.set(seq, blob.size))
+      .catch((err) => {
+        c.writeErrors.push("video " + (err.name || "StorageError"));
+        // Missing video chunks may render the file unplayable. Stop now, and
+        // report a failed save rather than showing a corrupt clip in Progress.
+        if (this.clip === c && this.state === "recording") {
+          if (err.name === "QuotaExceededError") this.emit("storage-full");
+          this.stopClip("video storage write failed", true);
+        }
+      });
     c.chunkWrites.push(p);
     this.flushPoses();
   }
@@ -243,13 +252,18 @@ export class PracticeSession {
     if (this.state !== "recording" || !c || !this.rec.startPerf) return;
     const t = tGrab - this.rec.startPerf;
     if (t < 0) return;
-    const kp = kps
-      ? kps.flatMap((k) => [
-          +(k.x / videoW).toFixed(4),
-          +(k.y / videoH).toFixed(4),
-          +(k.score || 0).toFixed(3),
-        ])
-      : null;
+    // Processed empty pictures aren't movement data. Use Preview's person
+    // confidence threshold (5+ of the 17 landmarks at 0.3 or above); gaps
+    // in the saved timestamps are left as gaps rather than fabricated poses.
+    if (
+      !Array.isArray(kps) || kps.length !== 17 || !videoW || !videoH ||
+      kps.filter((k) => k && Number.isFinite(k.x) && Number.isFinite(k.y) && k.score >= 0.3).length < 5
+    ) return;
+    const kp = kps.flatMap((k) => [
+      k && Number.isFinite(k.x) ? +(k.x / videoW).toFixed(4) : 0,
+      k && Number.isFinite(k.y) ? +(k.y / videoH).toFixed(4) : 0,
+      k && Number.isFinite(k.x) && Number.isFinite(k.y) && Number.isFinite(k.score) ? +k.score.toFixed(3) : 0,
+    ]);
     c.poseBuffer.push({ t: Math.round(t), kp });
     c.poseFrames++;
   }
@@ -261,6 +275,7 @@ export class PracticeSession {
     c.chunkWrites.push(
       store
         .putPoses(c.id, c.poseSeq++, frames)
+        .then(() => { c.savedPoseFrames += frames.length; })
         .catch((err) => c.writeErrors.push("poses " + err.name)),
     );
   }
@@ -338,17 +353,23 @@ export class PracticeSession {
       let saved = null;
       let finalWritten = false; // clip status is 'saved'/'interrupted' in the database
       try {
+        let stopConfirmed = false;
         try {
-          await rec.stop();
+          stopConfirmed = await rec.stop();
         } catch (e) {
           /* keep what we have */
         }
+        // No events should be accepted after stop() returns, including if its
+        // timeout won instead of MediaRecorder's stop event.
+        c.acceptChunks = false;
         this.flushPoses();
         await Promise.all(c.chunkWrites);
         const durationMs = rec.startPerf ? Math.round(stopPerf - rec.startPerf) : 0;
-        if (!rec.seq) {
-          await store.deleteClip(c); // nothing was recorded
-        } else {
+        const storedBytes = Array.from(c.chunkSizes.values()).reduce((sum, bytes) => sum + bytes, 0);
+        const contiguous = Array.from({ length: rec.seq }, (_, i) => c.chunkSizes.has(i)).every(Boolean);
+        if (!stopConfirmed || !rec.seq || !storedBytes || c.chunkSizes.size !== rec.seq || !contiguous || storedBytes !== rec.bytes)
+          throw new Error("Video did not finish saving");
+        else {
           const changes = {
             status: interrupted ? "interrupted" : "saved",
             endedAt: new Date().toISOString(),
@@ -359,15 +380,16 @@ export class PracticeSession {
               height: c.height,
               orientation: c.height > c.width ? "portrait" : "landscape",
               bitrateRequested: BITRATE,
-              bytes: rec.bytes,
-              chunks: rec.seq,
+            bytes: storedBytes,
+            chunks: c.chunkSizes.size,
               durationMs,
               durationSource: "recording-clock",
             },
             poses: {
               ...c.poses,
-              frames: c.poseFrames,
-              fps: durationMs ? +((c.poseFrames * 1000) / durationMs).toFixed(1) : null,
+              tracking: c.savedPoseFrames > 0,
+              frames: c.savedPoseFrames,
+              fps: durationMs ? +((c.savedPoseFrames * 1000) / durationMs).toFixed(1) : null,
             },
             writeErrors: c.writeErrors,
           };

@@ -1,5 +1,5 @@
 /* Experimental 2D swing-speed estimates from saved MoveNet frames (not ball speed).
- * Assumes an adult 0.50 m torso and a 1.75 racket multiplier, neither measured.
+ * Assumes an adult 0.50 m torso (not measured). Does not estimate racket speed or skill level.
  * Input kp is flattened normalised x/y/score; restore video pixels before distances.
  * peakTimestamp is VIDEO milliseconds of peak smoothed speed, NOT acceleration
  * or detected contact. Pose clock = video clock + offsetMs (see replay.js).
@@ -8,17 +8,9 @@
 const MIN_CONFIDENCE = 0.35;
 const TORSO_METERS = 0.5;
 const MPH_PER_MPS = 2.237;
-const RACKET_MULTIPLIER = 1.75;
 const MAX_HAND_MPH = 65;
 const MAX_GAP_MS = 250; // Do not bridge missing tracking or very sparse frames.
 const ARMS = { left: { wrist: 9, elbow: 7 }, right: { wrist: 10, elbow: 8 } };
-
-export function speedRating(racketMph) {
-  if (racketMph < 50) return "Beginner";
-  if (racketMph < 75) return "Club";
-  if (racketMph <= 95) return "Advanced";
-  return "Pro Pace";
-}
 
 function point(kp, index, width, height) {
   if (!kp || kp[index * 3 + 2] < MIN_CONFIDENCE || !Number.isFinite(kp[index * 3 + 2])) return null;
@@ -186,10 +178,8 @@ export function analyzeSwingSpeed(frames, { width, height, offsetMs = 0 }) {
   return {
     peakHandSpeedMph: mph,
     peakHandSpeedKmh: peak.mps * 3.6,
-    estRacketSpeedMph: mph * RACKET_MULTIPLIER,
-    estRacketSpeedKmh: peak.mps * 3.6 * RACKET_MULTIPLIER,
     peakTimestamp: Math.max(0, peak.t - offsetMs),
-    speedRating: speedRating(mph * RACKET_MULTIPLIER),
     dominantArm,
   };
 }
+

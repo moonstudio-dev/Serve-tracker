@@ -15,12 +15,12 @@ import { seekUploadVideo, waitForVideoMetadata } from "./upload-media.js";
 export function initPhaseComparison(host) {
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = new URL("../phase-comparison.css?v=1.7.7", import.meta.url).href;
+  link.href = new URL("../phase-comparison.css?v=1.7.8", import.meta.url).href;
   document.head.append(link);
   const section = document.createElement("section");
   section.className = "phase-comparison";
   section.setAttribute("aria-labelledby", "phaseHeading");
-  section.innerHTML = `<h3 class="sub-h" id="phaseHeading">You and your coach</h3>
+  section.innerHTML = `<h3 class="sub-h" id="phaseHeading">Your movement and reference illustration</h3>
     <div class="seg" role="tablist" aria-label="Serve phase">
       <button type="button" role="tab" id="phaseTabToss" aria-controls="phasePanel" data-phase="toss" aria-selected="false" aria-pressed="false" tabindex="-1">Toss</button>
       <button type="button" role="tab" id="phaseTabTrophy" aria-controls="phasePanel" data-phase="trophy" aria-selected="true" aria-pressed="true">Trophy</button>
@@ -30,7 +30,7 @@ export function initPhaseComparison(host) {
       <p class="empty" id="phaseStatus" role="status" aria-live="polite">Select a saved recording to compare serve positions.</p>
       <div class="phase-pair">
         <figure><figcaption>Your frame</figcaption><canvas class="phase-picture" id="phaseFrame" aria-label="Your extracted recording frame and tracked skeleton" hidden></canvas><p class="empty" id="phaseEmpty">No frame selected.</p></figure>
-        <figure><figcaption>Coach reference</figcaption><img class="phase-picture" id="phaseReference" width="360" height="440" alt="Original trophy position illustration"></figure>
+        <figure><figcaption>Reference illustration</figcaption><img class="phase-picture" id="phaseReference" width="360" height="440" alt="Original trophy position illustration"></figure>
       </div>
       <p class="kicker" id="phaseTime"></p>
       <ul class="phase-metrics" id="phaseDifferences"></ul>
@@ -347,3 +347,4 @@ export function initPhaseComparison(host) {
   reference();
   return { load, clear };
 }
+

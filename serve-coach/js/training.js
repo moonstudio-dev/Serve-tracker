@@ -60,7 +60,7 @@ export function initTraining(host) {
     <span class="lbl">Your drill</span><h3 class="sub-h"></h3><p class="dose"></p><p class="instructions"></p>
     <button class="btn btn-ball" id="doneBtn" type="button">Mark done</button>
     <p class="empty" role="status"></p>
-    </article><h3 class="sub-h">Coach topics</h3><p class="kicker">General serve tips and drills. Open a recording under You and your coach to review your own frames.</p>
+    </article><h3 class="sub-h">Coach topics</h3><p class="kicker">General, pre-written serve tips and drills—not personalised coaching. Select a recording under Your movement and reference illustration to review your own frames.</p>
     <div class="qs" role="group" aria-label="Coach topics"></div><div class="answer" role="status" hidden></div>`;
   host.append(section);
   const article = section.querySelector("article");
@@ -150,3 +150,4 @@ export function initTraining(host) {
     }
   };
 }
+

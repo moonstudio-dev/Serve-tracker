@@ -1,14 +1,14 @@
 # Serve Coach MVP1 — known limitations
 
-**Build:** v1.7.4 · Updated 8 Dec 2026
+**Build:** v1.7.8 release candidate · Updated 22 Dec 2026 (candidate changes pending browser and device verification)
 
 Each item says whether it is **confirmed** (seen in our own tests), **documented** (stated by the browser maker, not yet observed by us), or **potential** (a risk we haven't verified).
 
 ## Scope (by design)
 - Serves are not counted or detected. Practice targets are reminders only.
-- No technique scores, success/failure, AI coaching or comparisons.
-- Recordings stay on the device that made them. No accounts, no cloud backup, no transfer between devices. Deleting the browser's website data deletes the recordings.
-- Behind and Side footage are labelled but not analysed. Which measurements each tripod position supports has not been validated.
+- No validated technique scores or success/failure judgement. Experimental 2D phase estimates, reference comparisons and general pre-written tips remain available with explicit limitations.
+- The app stores clips, movement data and notes in the browser and does not upload them. Loading the app may make requests to third-party hosts for libraries, fonts or model data. No accounts or cloud backup; browser storage may be cleared. Do not record others without permission.
+- Behind and Side footage are labelled. Experimental estimates depend on camera view; which measurements each tripod position supports has not been validated.
 
 ## Storage on iPhone
 - **Confirmed:** Safari did not grant this site *persistent* storage (`navigator.storage.persist()` returned false on our iPhone test). Android Chrome did grant it. So on iPhone the recordings are in "best-effort" storage that the browser is allowed to clear.
@@ -23,7 +23,7 @@ Each item says whether it is **confirmed** (seen in our own tests), **documented
 - **Potential (iPhone):** Safari can close the app's storage connection while the app is in the background. From v1.7.4 the app reopens it on the next save instead of failing until a reload; not yet confirmed on a phone.
 - **Confirmed (by design):** locking the phone, switching apps or leaving the Record screen stops and saves the clip. Recording can't continue in the background.
 - **Confirmed (simulated):** if the camera is taken by something else (e.g. a call), the clip is saved as interrupted and the camera restarts. Real phone-call behaviour still to be checked in UAT.
-- **Confirmed (simulated):** when storage runs out mid-clip, the clip stops and is saved; video after the point storage ran out is missing.
+- **Candidate behavior (v1.7.8, pending browser/device verification):** low reported storage stops recording, and a clip is retained only when saving has succeeded. If a video chunk write or required finalization fails, the app discards the affected clip instead of reporting potentially corrupt video as saved. Previously saved clips are unchanged.
 - No time limit per clip. Recording is refused below 200 MB free and stopped below 100 MB (where the browser reports free space; not on iPhone).
 - Video is recorded at about 2 Mbit/s (about 15 MB per minute). Movement tracking runs at the phone's speed (typically 15–30 frames per second).
 
