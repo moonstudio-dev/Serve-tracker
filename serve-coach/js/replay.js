@@ -27,6 +27,7 @@ import { buildClipAnalysis } from "./practice-data.js";
 import { wristTrailSamples, drawSwingArc } from "./swing-arc.js";
 import { replayWristSummary } from "./replay-metrics.js";
 import { initServeReview } from "./serve-review.js";
+import { renderPersonalStyle, styleOptions } from "./pro-comparison.js";
 
 import { seekUploadVideo, waitForVideoMetadata } from "./upload-media.js";
 
@@ -53,10 +54,10 @@ export function defaultOffsetMs() {
   return 0;
 }
 
-export function initReplay({ onDeleted } = {}) {
+export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
   const styles = document.createElement("link");
   styles.rel = "stylesheet";
-  styles.href = new URL("../replay-analysis.css?v=1.7.9", import.meta.url).href;
+  styles.href = new URL("../replay-analysis.css?v=1.8.0", import.meta.url).href;
   document.head.appendChild(styles);
   const video = $("rpVideo");
   const overlay = new SkeletonOverlay($("rpCanvas"), video);
@@ -106,6 +107,22 @@ export function initReplay({ onDeleted } = {}) {
       $("rpBox").scrollIntoView({ block: "nearest" });
     },
   });
+  const personalStyle = document.createElement("section");
+  personalStyle.className = "block style-profile";
+  personalStyle.hidden = true;
+  const personalHeading = document.createElement("h2");
+  personalHeading.className = "sec-h";
+  personalHeading.textContent = "Your serve style";
+  const styleBody = document.createElement("div");
+  styleBody.className = "style-profile";
+  const ownCompare = document.createElement("button");
+  ownCompare.type = "button"; ownCompare.className = "btn btn-ball"; ownCompare.textContent = "Compare with your previous serve";
+  ownCompare.addEventListener("click", () => { if (clip?.id) onCompare?.(clip.id); });
+  const proCompare = document.createElement("button");
+  proCompare.type = "button"; proCompare.className = "btn btn-quiet"; proCompare.textContent = "Explore Nadal, Djokovic & Sinner";
+  proCompare.addEventListener("click", () => { if (clip?.id) onProCompare?.(clip.id); });
+  personalStyle.append(personalHeading,styleBody,ownCompare,proCompare);
+  movement.before(personalStyle);
   let analysis = null,
     anglesOn = false,
     trailOn = false,
@@ -503,6 +520,8 @@ export function initReplay({ onDeleted } = {}) {
   let mediaController;
   function release() {
     serveReview.clear();
+    personalStyle.hidden = true;
+    styleBody.replaceChildren();
     resetDeleteArm();
     mediaController?.abort();
     syncId++;
@@ -649,6 +668,8 @@ export function initReplay({ onDeleted } = {}) {
       durationMs: duration() * 1000,
       measuredAlignment: clip.sync?.method === "measured",
     });
+    personalStyle.hidden = false;
+    renderPersonalStyle(styleBody, frames, styleOptions(clip, session, offsetMs, video.videoWidth, video.videoHeight, duration()*1000), clip.strokeType || session?.strokeType || "serve");
     tossButton.hidden = !clip.ballToss?.track?.length;
     setToss(wantedToss && !tossButton.hidden);
     wantedToss = false;

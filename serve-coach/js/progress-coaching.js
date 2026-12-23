@@ -1,10 +1,12 @@
 import * as store from "./store.js";
 import { initTraining } from "./training.js";
 import { initPhaseComparison } from "./phase-comparison.js";
+import { initHistoricalComparison } from "./historical-comparison.js";
 
 // Keep phase comparison and Coach topics independent of the removed insight panel.
-export function initProgressCoaching() {
+export function initProgressCoaching({ openMoment } = {}) {
   const host = document.getElementById("coach");
+  const historical = initHistoricalComparison(host, { openClip: openMoment ? id => openMoment(id, null) : null });
   const comparison = initPhaseComparison(host);
   const picker = document.createElement("div");
   picker.innerHTML = `<label class="field-label" for="coachClip">Recording</label>
@@ -20,6 +22,7 @@ export function initProgressCoaching() {
 
   function stop() {
     token++;
+    historical.clear();
     comparison.clear();
   }
   window.addEventListener("pagehide", stop);
@@ -46,12 +49,14 @@ export function initProgressCoaching() {
 
   async function render() {
     const request = ++token;
+    historical.clear();
     comparison.clear();
     renderTraining();
     source.textContent = "Loading recordings…";
     try {
       const sessions = await store.listSessions();
       if (request !== token) return;
+      historical.render(sessions);
       const clips = sessions.flatMap((s) => s.clips)
         .filter((c) => !c.deletedAt && c.status !== "recording" && c.status !== "interrupted-empty")
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.seq - a.seq);
@@ -74,5 +79,6 @@ export function initProgressCoaching() {
       if (request === token) source.textContent = "Recordings could not be read. Reopen Progress to try again.";
     }
   }
-  return { render, stop };
+  return { render, stop, compareRecording: id => historical.requestClip(id) };
 }
+
