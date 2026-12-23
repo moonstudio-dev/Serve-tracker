@@ -27,7 +27,8 @@ import { buildClipAnalysis } from "./practice-data.js";
 import { wristTrailSamples, drawSwingArc } from "./swing-arc.js";
 import { replayWristSummary } from "./replay-metrics.js";
 import { initServeReview } from "./serve-review.js";
-import { renderPersonalStyle, styleOptions } from "./pro-comparison.js";
+import { styleOptions } from "./pro-comparison.js";
+import { summarizeServeInsights, eligibleEarlierClips, earlierTimingDifference, renderServeInsights, renderEarlierTiming } from "./serve-insights.js";
 
 import { seekUploadVideo, waitForVideoMetadata } from "./upload-media.js";
 
@@ -57,7 +58,7 @@ export function defaultOffsetMs() {
 export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
   const styles = document.createElement("link");
   styles.rel = "stylesheet";
-  styles.href = new URL("../replay-analysis.css?v=1.8.0", import.meta.url).href;
+  styles.href = new URL("../replay-analysis.css?v=1.8.1", import.meta.url).href;
   document.head.appendChild(styles);
   const video = $("rpVideo");
   const overlay = new SkeletonOverlay($("rpCanvas"), video);
@@ -112,17 +113,20 @@ export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
   personalStyle.hidden = true;
   const personalHeading = document.createElement("h2");
   personalHeading.className = "sec-h";
-  personalHeading.textContent = "Your serve style";
+  personalHeading.textContent = "Serve Insights";
   const styleBody = document.createElement("div");
   styleBody.className = "style-profile";
   const ownCompare = document.createElement("button");
-  ownCompare.type = "button"; ownCompare.className = "btn btn-ball"; ownCompare.textContent = "Compare with your previous serve";
-  ownCompare.addEventListener("click", () => { if (clip?.id) onCompare?.(clip.id); });
+  const earlierBody = document.createElement("div");
+  earlierBody.setAttribute("aria-live", "polite");
+  let earlierMatch = null;
+  ownCompare.type = "button"; ownCompare.className = "btn btn-ball"; ownCompare.textContent = "Compare saved recordings";
+  ownCompare.addEventListener("click", () => { if (clip?.id) onCompare?.(clip.id, earlierMatch?.clip.id); });
   const proCompare = document.createElement("button");
-  proCompare.type = "button"; proCompare.className = "btn btn-quiet"; proCompare.textContent = "Explore Nadal, Djokovic & Sinner";
+  proCompare.type = "button"; proCompare.className = "btn btn-quiet"; proCompare.textContent = "Optional: compare with a reference video";
   proCompare.addEventListener("click", () => { if (clip?.id) onProCompare?.(clip.id); });
-  personalStyle.append(personalHeading,styleBody,ownCompare,proCompare);
-  movement.before(personalStyle);
+  personalStyle.append(personalHeading, styleBody, earlierBody, ownCompare, proCompare);
+  $("rpServeReview").before(personalStyle);
   let analysis = null,
     anglesOn = false,
     trailOn = false,
@@ -522,6 +526,9 @@ export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
     serveReview.clear();
     personalStyle.hidden = true;
     styleBody.replaceChildren();
+    earlierBody.replaceChildren();
+    earlierMatch = null;
+    ownCompare.textContent = "Compare saved recordings";
     resetDeleteArm();
     mediaController?.abort();
     syncId++;
@@ -669,7 +676,38 @@ export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
       measuredAlignment: clip.sync?.method === "measured",
     });
     personalStyle.hidden = false;
-    renderPersonalStyle(styleBody, frames, styleOptions(clip, session, offsetMs, video.videoWidth, video.videoHeight, duration()*1000), clip.strokeType || session?.strokeType || "serve");
+    const options = styleOptions(clip, session, offsetMs, video.videoWidth, video.videoHeight, duration()*1000);
+    const strokeType = clip.strokeType || session?.strokeType || "serve";
+    const snapshot = summarizeServeInsights(frames, options, strokeType);
+    renderServeInsights(styleBody, snapshot, {
+      onJump: videoMs => { if (token !== openToken) return; jumpTo(videoMs + offsetMs); $("rpBox").scrollIntoView({ block: "nearest" }); },
+      measuredAlignment: clip.sync?.method === "measured",
+    });
+    const current = clip;
+    if (snapshot.profile?.status === "supported" && current.sync?.method === "measured") {
+      earlierBody.textContent = "Checking for an earlier comparable recording…";
+      (async () => {
+        try {
+          const sessions = await store.listSessions();
+          if (token !== openToken) return;
+          for (const entry of eligibleEarlierClips(sessions, current, options)) {
+            const samples = await store.getClipPoses(entry.clip.id);
+            if (token !== openToken) return;
+            const priorOptions = styleOptions(entry.clip, entry.session, entry.clip.sync.offsetMs);
+            const prior = summarizeServeInsights(samples, priorOptions, "serve");
+            const metric = earlierTimingDifference(prior.profile, snapshot.profile);
+            if (metric) { earlierMatch = { clip: entry.clip, metric }; break; }
+          }
+          if (token !== openToken) return;
+          renderEarlierTiming(earlierBody, earlierMatch);
+          if (earlierMatch) ownCompare.textContent = "Compare these two recordings";
+        } catch {
+          if (token === openToken) earlierBody.textContent = "Earlier recordings could not be checked. Your saved clip is unchanged.";
+        }
+      })();
+    } else if (strokeType === "serve") {
+      earlierBody.textContent = "Measured video alignment and clear tracked movement are required for numerical differences. Visual comparison is still available.";
+    }
     tossButton.hidden = !clip.ballToss?.track?.length;
     setToss(wantedToss && !tossButton.hidden);
     wantedToss = false;

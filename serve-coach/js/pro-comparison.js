@@ -48,9 +48,9 @@ export function renderPersonalStyle(host, frames, options, strokeType = "serve")
 }
 
 export function initProComparison(host) {
-  const section=el("section","block pro-compare");section.id="proComparison";
-  const heading=el("h2","sec-h","Explore your serve style");
-  const intro=el("p","", "See your own movement profile, then study a player's serve with a private side-by-side comparison.");
+  const section=el("details","block pro-compare");section.id="proComparison";
+  const heading=el("summary","sec-h","Optional: compare with a reference video");
+  const intro=el("p","", "Choose a saved recording and a reference video for a private side-by-side review.");
   const pickLabel=el("label","field-label","Your recording");
   const pick=el("select","input");pick.id="proClip";pickLabel.htmlFor=pick.id;
   const profile=el("div","style-profile");
@@ -76,9 +76,11 @@ export function initProComparison(host) {
   const rate=el("select","input");rate.setAttribute("aria-label","Playback speed for both videos");for(const [val,label] of [[1,"Normal speed"],[.5,"Half speed"],[.25,"Quarter speed"]]){const opt=el("option","",label);opt.value=val;rate.append(opt);}
   rate.addEventListener("change",()=>{your.playbackRate=ref.playbackRate=Number(rate.value);});
   controls.append(alignStatus,anchor,scrub,rate);
-  section.append(heading,intro,pickLabel,pick,profile,el("h3","sub-h","Explore a professional serve"),gallery,desc,fileLabel,file,privacy,status,media,controls);
+  const studies=el("details","pro-studies");
+  studies.append(el("summary","","Professional player study notes (optional)"),gallery,desc);
+  section.append(heading,intro,pickLabel,pick,profile,fileLabel,file,privacy,status,media,controls,studies);
   host.before(section);
-  const link=el("link");link.rel="stylesheet";link.href=new URL("../pro-comparison.css?v=1.8.0",import.meta.url).href;document.head.append(link);
+  const link=el("link");link.rel="stylesheet";link.href=new URL("../pro-comparison.css?v=1.8.1",import.meta.url).href;document.head.append(link);
   let entries=[], selected=null, preferred=null, generation=0, yourUrl=null, refUrl=null, anchors=null, player=PRO_STYLE_LIBRARY[0];
   function ready(){return Boolean(yourUrl&&refUrl&&Number.isFinite(your.duration)&&your.duration>0&&Number.isFinite(ref.duration)&&ref.duration>0);}
   function resetAlignment(){media.hidden=!yourUrl&&!refUrl;anchors=null;scrub.disabled=true;scrub.value="0";controls.hidden=!ready();alignStatus.textContent="Pause each video at a similar serve moment, then align.";}
@@ -105,7 +107,7 @@ export function initProComparison(host) {
     }catch{if(token===generation)status.textContent="This recording could not be opened.";}
   }
   pick.addEventListener("change",()=>load(pick.value));
-  async function render(){const token=++generation;profile.replaceChildren();profile.append(el("p","kicker","Loading your recordings…"));try{
+  async function render(){if(!section.open&&!preferred)return;const token=++generation;profile.replaceChildren();profile.append(el("p","kicker","Loading your recordings…"));try{
     const sessions=await store.listSessions();if(token!==generation)return;entries=sessions.flatMap(session=>session.clips.map(clip=>({session,clip}))).filter(({clip})=>!clip.deletedAt&&clip.status!=="recording"&&clip.status!=="interrupted-empty"&&!clip.restoredWithoutVideo).sort((x,y)=>String(y.clip.createdAt).localeCompare(String(x.clip.createdAt)));
     pick.replaceChildren();if(!entries.length){const o=el("option","","No saved recordings");o.value="";pick.append(o);pick.disabled=true;await load("");return;}
     for(const {clip} of entries){const o=el("option","",`${new Date(clip.createdAt).toLocaleString()} · Clip ${clip.seq}`);o.value=clip.id;pick.append(o);}
@@ -113,6 +115,7 @@ export function initProComparison(host) {
     const focus=Boolean(preferred);preferred=null;await load(pick.value);if(focus&&section.isConnected)section.scrollIntoView({block:"start"});
   }catch{if(token===generation){profile.replaceChildren(el("p","kicker","Recordings unavailable."));}}}
   function stop(){generation++;clearVideo(your,yourUrl);clearVideo(ref,refUrl);yourUrl=refUrl=null;file.value="";resetAlignment();}
+  section.addEventListener("toggle",()=>{if(section.open && location.hash==="#progress")render();else if(!section.open)stop();});
   window.addEventListener("pagehide",stop);
-  return {render,stop,selectClip(id){preferred=id;}};
+  return {render,stop,selectClip(id){preferred=id;section.open=true;}};
 }

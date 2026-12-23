@@ -46,7 +46,7 @@ export function initServeReview({ before, onJump }) {
   before.before(section);
   const stylesheet = el("link");
   stylesheet.rel = "stylesheet";
-  stylesheet.href = new URL("../serve-review.css?v=1.7.9", import.meta.url).href;
+  stylesheet.href = new URL("../serve-review.css?v=1.8.1", import.meta.url).href;
   document.head.append(stylesheet);
 
   let frames = [], candidates = [], options = {}, generation = 0, candidateButtons = [], trackSegments = [];

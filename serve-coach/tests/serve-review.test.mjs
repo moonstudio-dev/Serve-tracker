@@ -80,7 +80,7 @@ const fixtures = [...motion(200), ...motion(3000, "lowerPeak")];
 test("renders chronological candidates and video-relative jump actions without inventing performance ratings", () => {
   const { review, section, jumps, head } = setup();
   assert.equal(section.hidden, true);
-  assert.match(head.children[0].href, /serve-review.css\?v=1\.7\.9$/);
+  assert.match(head.children[0].href, /serve-review.css\?v=1\.8\.1$/);
   review.render(fixtures, options);
   assert.equal(section.hidden, false);
   const status = byId(section, "serveReviewStatus");

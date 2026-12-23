@@ -6,6 +6,7 @@ on:
       - release/ace-tennis-beta-2026-12-24
       - experiment/ace-serve-review-v179
       - experiment/ace-comparison-v180
+      - experiment/ace-serve-insights-v181
   workflow_dispatch:
 
 permissions:
@@ -14,7 +15,7 @@ permissions:
 jobs:
   headless-regression:
     # Even manually dispatched runs must target an isolated candidate branch.
-    if: github.ref == 'refs/heads/release/ace-tennis-beta-2026-12-24' || github.ref == 'refs/heads/experiment/ace-serve-review-v179' || github.ref == 'refs/heads/experiment/ace-comparison-v180'
+    if: github.ref == 'refs/heads/release/ace-tennis-beta-2026-12-24' || github.ref == 'refs/heads/experiment/ace-serve-review-v179' || github.ref == 'refs/heads/experiment/ace-comparison-v180' || github.ref == 'refs/heads/experiment/ace-serve-insights-v181'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,10 +29,10 @@ jobs:
       - name: Run engineering regressions
         run: node --experimental-vm-modules --test serve-coach/tests/engineering-regression.mjs
       - name: Run experimental review regressions
-        if: github.ref == 'refs/heads/experiment/ace-serve-review-v179' || github.ref == 'refs/heads/experiment/ace-comparison-v180'
+        if: github.ref == 'refs/heads/experiment/ace-serve-review-v179' || github.ref == 'refs/heads/experiment/ace-comparison-v180' || github.ref == 'refs/heads/experiment/ace-serve-insights-v181'
         run: node --experimental-vm-modules --test serve-coach/tests/segmentation.test.mjs serve-coach/tests/evidence-review.test.mjs serve-coach/tests/serve-review.test.mjs
       - name: Run style comparison regressions
-        if: github.ref == 'refs/heads/experiment/ace-comparison-v180'
+        if: github.ref == 'refs/heads/experiment/ace-comparison-v180' || github.ref == 'refs/heads/experiment/ace-serve-insights-v181'
         run: node --experimental-vm-modules --test serve-coach/tests/personal-style.test.mjs serve-coach/tests/pro-comparison.test.mjs serve-coach/tests/historical-comparison.test.mjs
       - name: Set up Playwright and Chromium
         run: |
@@ -40,3 +41,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run lifecycle regression
         run: python -u serve-coach/tests/lifecycle_test.py .
+      - name: Run Serve Insights regressions
+        if: github.ref == 'refs/heads/experiment/ace-serve-insights-v181'
+        run: |
+          node --experimental-vm-modules --test serve-coach/tests/serve-insights.test.mjs
+          python -u serve-coach/tests/serve_insights_browser_test.py
