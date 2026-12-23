@@ -88,8 +88,8 @@ try:
         badge = page.text_content(".app-ver"); ver = page.get_attribute("html", "data-version")
         check("badge matches build", badge == "v" + ver, f"{badge} / {ver}")
         src_html = open(ROOT + "/serve-coach/index.html", encoding="utf-8").read()
-        check("v1.7.9: version is 1.7.9 (badge, build, module URLs), served from this checkout",
-              ver == "1.7.9" and badge == "v1.7.9" and "?v=1.7.9" in src_html and "?v=1.7.8" not in src_html and "?v=1.7.7" not in src_html and "?v=1.7.6" not in src_html
+        check("v1.8.0: version is 1.8.0 (badge, build, module URLs), served from this checkout",
+              ver == "1.8.0" and badge == "v1.8.0" and "?v=1.8.0" in src_html and "?v=1.7.9" not in src_html and "?v=1.7.8" not in src_html and "?v=1.7.7" not in src_html and "?v=1.7.6" not in src_html
               and f'data-version="{ver}"' in src_html, f"{badge} / {ver}")
 
         # Set up a practice with camera setup confirmed, then open Record

@@ -1,0 +1,13 @@
+.pro-compare,.style-profile,.pro-detail,.pro-controls{display:grid;gap:.75rem;min-width:0}
+.pro-gallery,.style-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.pro-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pro-card{background:var(--surface-2);border:1px solid var(--rule);border-radius:12px;color:var(--ink);font-size:.9rem;font-weight:700;padding:.75rem .5rem;min-height:56px;overflow-wrap:anywhere;cursor:pointer}
+.pro-card[aria-pressed="true"]{background:var(--ball);color:var(--ball-ink);border-color:var(--ball-ink)}
+.pro-detail,.style-stat,.style-observation{padding:.85rem;border:1px solid var(--rule);border-radius:12px;background:var(--surface-2);min-width:0}
+.pro-player-name{font-size:1.35rem;font-weight:700}
+.style-stat{display:grid;gap:.25rem}.style-stat strong{font-size:1.45rem;font-variant-numeric:tabular-nums}.style-count{font-weight:700}
+.style-observation p{margin:.25rem 0 0}
+.pro-media{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.pro-player{min-width:0;display:grid;gap:.4rem}.pro-video{width:100%;aspect-ratio:9/14;object-fit:contain;background:#0b1828;border-radius:10px}
+.pro-controls input[type="range"]{width:100%}.pro-detail a{font-size:.9rem}
+#proComparison,#historicalComparison{scroll-margin-top:85px}

@@ -1,6 +1,6 @@
 # Serve Coach MVP1 — known limitations
 
-**Build:** v1.7.9 experimental serve review candidate · Updated 23 Dec 2026 (production release gates remain open)
+**Build:** v1.8.0 experimental personal comparison candidate · Updated 23 Dec 2026 (production release gates remain open)
 
 Each item says whether it is **confirmed** (seen in our own tests), **documented** (stated by the browser maker, not yet observed by us), or **potential** (a risk we haven't verified).
 
@@ -38,6 +38,12 @@ Each item says whether it is **confirmed** (seen in our own tests), **documented
 - The skeleton is the live tracking result saved during recording, not a re-analysis. Where tracking was weak during recording (poor light, body out of frame, other people in view) the replay skeleton is missing or jumps.
 - Skeleton alignment is measured on a clip's first replay (10–20 seconds). If a clip has too little tracked movement, a standard per-browser alignment is used; it can be off by a fraction of a second.
 - The slow-motion speeds are ½ and ¼; there is no faster-than-normal speed.
+
+## Personal comparison and pro-style studies
+- Two saved videos can be compared visually or aligned to estimated movement phases. Numerical differences require matching saved camera/court/hand setup and clear tracking; matching labels do not establish identical camera placement.
+- A personal movement profile describes estimated timing and projected body movement only. No skill grade, coaching prescription or confirmed serve count.
+- Named player studies are editorial and not verified movement benchmarks. The user may select a local reference file they have permission to use, align it manually, and compare visually. Reference identity is not verified; no reference file upload or persistence, no pro match score.
+- An experimental pure reference pose comparison is implemented in code but not connected to player reference footage analysis. It requires genuine, compatible measured poses and independent evaluation.
 
 ## Devices
 - Tested on: iPhone (Safari), Android (Chrome, Mali GPU → WASM tracking), desktop Chrome. Other browsers (Firefox, Samsung Internet, iPhone Chrome) are untested.

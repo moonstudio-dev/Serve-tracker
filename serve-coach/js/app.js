@@ -26,6 +26,7 @@ import { initNotes } from "./notes.js";
 import { initBackupControls } from "./backup-controls.js";
 import { initJournalExport } from "./journal-export.js";
 import { initSessionProgress } from "./session-progress.js";
+import { initProComparison } from "./pro-comparison.js";
 import { initProgressCoaching } from "./progress-coaching.js";
 
 const $ = (id) => document.getElementById(id);
@@ -76,6 +77,7 @@ function route() {
   if (prev === "replay" && h !== "replay") replay.leave();
   if (prev === "progress" && h !== "progress") {
     coaching.stop();
+    proComparison.stop();
   }
   VIEWS.forEach((v) => {
     $(v).hidden = v !== h;
@@ -97,6 +99,7 @@ function route() {
       library.render();
       notes.render();
       coaching.render();
+      proComparison.render();
       renderProgress();
     });
   }
@@ -420,15 +423,20 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", stopPreview);
 
 /* ---------- record, replay, library, practice ---------- */
-const replay = initReplay();
+const replay = initReplay({
+  onCompare: (id) => { coaching.compareRecording(id); go("progress"); },
+  onProCompare: (id) => { proComparison.selectClip(id); go("progress"); },
+});
 const renderProgress = initSessionProgress();
 const coaching = initProgressCoaching({
   openMoment: (id, poseMs, toss) => replay.openMoment(id, poseMs, toss),
 });
+const proComparison = initProComparison($("coach"));
 const library = initLibrary({
   openClip: (id) => replay.open(id),
   onDeleted: () => {
     coaching.render();
+    proComparison.render();
     renderProgress();
   },
 });
@@ -438,6 +446,7 @@ initBackupControls(() => {
   library.render();
   notes.render();
   coaching.render();
+  proComparison.render();
   renderProgress();
 });
 const record = initRecord({ debug, openClip: (id) => replay.open(id, "record") });
@@ -538,3 +547,4 @@ practiceReady
   .catch(() => {});
 route();
 showSafety();
+
