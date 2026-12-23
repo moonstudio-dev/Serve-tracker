@@ -1,11 +1,11 @@
 # Serve Coach MVP1 — known limitations
 
-**Build:** v1.7.8 release candidate · Updated 22 Dec 2026 (candidate changes pending browser and device verification)
+**Build:** v1.7.9 experimental serve review candidate · Updated 23 Dec 2026 (production release gates remain open)
 
 Each item says whether it is **confirmed** (seen in our own tests), **documented** (stated by the browser maker, not yet observed by us), or **potential** (a risk we haven't verified).
 
 ## Scope (by design)
-- Serves are not counted or detected. Practice targets are reminders only.
+- Practice targets are reminders only. The experimental replay review can suggest possible serve windows using saved pose landmarks; these are not validated detections or serve counts. A missed candidate does not imply no serve occurred. No ball or racket contact detection.
 - No validated technique scores or success/failure judgement. Experimental 2D phase estimates, reference comparisons and general pre-written tips remain available with explicit limitations.
 - The app stores clips, movement data and notes in the browser and does not upload them. Loading the app may make requests to third-party hosts for libraries, fonts or model data. No accounts or cloud backup; browser storage may be cleared. Do not record others without permission.
 - Behind and Side footage are labelled. Experimental estimates depend on camera view; which measurements each tripod position supports has not been validated.

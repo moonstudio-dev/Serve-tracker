@@ -26,6 +26,7 @@ import { resolveServingArm } from "./contact-analysis.js";
 import { buildClipAnalysis } from "./practice-data.js";
 import { wristTrailSamples, drawSwingArc } from "./swing-arc.js";
 import { replayWristSummary } from "./replay-metrics.js";
+import { initServeReview } from "./serve-review.js";
 
 import { seekUploadVideo, waitForVideoMetadata } from "./upload-media.js";
 
@@ -55,7 +56,7 @@ export function defaultOffsetMs() {
 export function initReplay({ onDeleted } = {}) {
   const styles = document.createElement("link");
   styles.rel = "stylesheet";
-  styles.href = new URL("../replay-analysis.css?v=1.7.7", import.meta.url).href;
+  styles.href = new URL("../replay-analysis.css?v=1.7.9", import.meta.url).href;
   document.head.appendChild(styles);
   const video = $("rpVideo");
   const overlay = new SkeletonOverlay($("rpCanvas"), video);
@@ -98,6 +99,13 @@ export function initReplay({ onDeleted } = {}) {
     <button class="btn btn-quiet" id="rpRealign" type="button" hidden>Re-align tracking</button>
     <p class="rec-label" id="rpWristNote"></p>`;
   $("rpInfo").before(movement);
+  const serveReview = initServeReview({
+    before: movement,
+    onJump: (videoMs) => {
+      jumpTo(videoMs + offsetMs);
+      $("rpBox").scrollIntoView({ block: "nearest" });
+    },
+  });
   let analysis = null,
     anglesOn = false,
     trailOn = false,
@@ -494,6 +502,7 @@ export function initReplay({ onDeleted } = {}) {
 
   let mediaController;
   function release() {
+    serveReview.clear();
     resetDeleteArm();
     mediaController?.abort();
     syncId++;
@@ -630,6 +639,16 @@ export function initReplay({ onDeleted } = {}) {
     }
     if (token !== openToken) return;
     paintSpeed();
+    serveReview.render(frames, {
+      width: video.videoWidth,
+      height: video.videoHeight,
+      // The review does not use today’s profile preference for legacy recordings.
+      arm: resolveServingArm(clip, session, null),
+      strokeType: clip.strokeType || session?.strokeType || "serve",
+      offsetMs,
+      durationMs: duration() * 1000,
+      measuredAlignment: clip.sync?.method === "measured",
+    });
     tossButton.hidden = !clip.ballToss?.track?.length;
     setToss(wantedToss && !tossButton.hidden);
     wantedToss = false;
