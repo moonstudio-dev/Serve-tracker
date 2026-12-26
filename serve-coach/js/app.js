@@ -424,7 +424,7 @@ window.addEventListener("pagehide", stopPreview);
 
 /* ---------- record, replay, library, practice ---------- */
 const replay = initReplay({
-  onCompare: (id) => { coaching.compareRecording(id); go("progress"); },
+  onCompare: (id, priorId) => { coaching.compareRecording(id, priorId); go("progress"); },
   onProCompare: (id) => { proComparison.selectClip(id); go("progress"); },
 });
 const renderProgress = initSessionProgress();

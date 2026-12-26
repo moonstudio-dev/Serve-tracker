@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { initServeReview, formatReviewTime } from "../js/serve-review.js";
+import { initServeReview, formatReviewTime, ownPhasePair } from "../js/serve-review.js";
 
 class FakeNode {
   constructor(tagName) {
@@ -49,12 +49,12 @@ const all = (node, pred) =>
   [...(pred(node) ? [node] : []), ...node.children.flatMap(child => all(child, pred))];
 const byClass = (node, cls) => all(node, n => n.className.split(/\s+/).includes(cls));
 const byId = (node, id) => all(node, n => n.id === id)[0];
-function setup() {
+function setup(onMark) {
   const head = new FakeNode("head"), parent = new FakeNode("main"), before = new FakeNode("section");
   parent.append(before);
   globalThis.document = { head, createElement: tag => new FakeNode(tag) };
   const jumps = [];
-  const review = initServeReview({ before, onJump: time => jumps.push(time) });
+  const review = initServeReview({ before, onMark, onJump: time => jumps.push(time) });
   return { review, section: byId(parent, "rpServeReview"), jumps, head };
 }
 
@@ -80,7 +80,7 @@ const fixtures = [...motion(200), ...motion(3000, "lowerPeak")];
 test("renders chronological candidates and video-relative jump actions without inventing performance ratings", () => {
   const { review, section, jumps, head } = setup();
   assert.equal(section.hidden, true);
-  assert.match(head.children[0].href, /serve-review.css\?v=1\.7\.9$/);
+  assert.match(head.children[0].href, /serve-review.css\?v=1\.8\.1$/);
   review.render(fixtures, options);
   assert.equal(section.hidden, false);
   const status = byId(section, "serveReviewStatus");
@@ -105,7 +105,7 @@ test("renders chronological candidates and video-relative jump actions without i
   assert.equal(choices[1].getAttribute("aria-pressed"), "true");
   assert.match(byId(section, "serveReviewDetail").textContent, /Possible serve 2/);
   byClass(section, "srv-jump")[1].click();
-  assert.deepEqual(jumps, [400, 3200]);
+  assert.deepEqual(jumps, [400, 3200, 3200]);
   assert.match(section.textContent, /Experimental review of tracked 2D movement/);
   assert.doesNotMatch(section.textContent, /serve score|success rate|ideal angle/i);
 });
@@ -155,4 +155,50 @@ test("estimated times display leading zeros and minute rollover", () => {
   assert.equal(formatReviewTime(59996), "1:00.0");
   assert.equal(formatReviewTime(62000), "1:02.0");
   assert.equal(formatReviewTime(NaN), "–");
+});
+
+test("manual marking is per candidate; unknown and retry are excluded from in denominator", async () => {
+  const writes = [];
+  const {review, section} = setup(async (id, marks) => writes.push([id, marks]));
+  review.render(fixtures, {...options, clipId:"local-clip"});
+  assert.match(byClass(section, "srv-outcomes")[0].textContent, /Mark your serve outcomes.*2 unknown/);
+  const mark = (value) => byClass(section, "srv-mark").find(n => n.className.includes("srv-"+value)).click();
+  mark("target");
+  assert.match(byClass(section, "srv-outcomes")[0].textContent, /1\/1 in.*1 unknown/);
+  byClass(section, "srv-candidate")[1].click();
+  mark("retry");
+  assert.match(byClass(section, "srv-outcomes")[0].textContent, /1\/1 in.*1 retries/);
+  await new Promise(resolve => setTimeout(resolve,0));
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1][0], "local-clip");
+  review.render(fixtures, {...options, clipId:"local-clip", outcomes:writes[1][1]});
+  assert.match(byClass(section,"srv-outcomes")[0].textContent,/1\/1 in.*1 retries/);
+  review.render(fixtures, {...options,clipId:"another"});
+  assert.match(byClass(section,"srv-outcomes")[0].textContent,/2 unknown/);
+});
+
+
+test("own X-ray pair requires same recording, fixed viewpoint, measured alignment and supported common phases", async () => {
+  const {detectServeCandidates}=await import("../js/serve-segmentation.js");
+  const withBody = (start) => {
+    const seq=motion(start);
+    const extra={...seq[0],t:start-100,kp:[...seq[0].kp]};
+    return [extra,...seq].map(f=>{
+      const kp=[...f.kp];
+      for (const [j,x,y] of [[0,.5,.23],[5,.4,300/700],[7,.4,200/700],[9,.4,100/700],[11,.4,.7],[12,.5,.7]]) kp.splice(j*3,3,x,y,.9);
+      return {...f,kp};
+    });
+  };
+  const fs=[...withBody(200),...withBody(3000)];
+  const config={...options,measuredAlignment:true,tripodPosition:"side",fixedViewConfirmed:true};
+  const candidates=detectServeCandidates(fs,config);
+  assert.equal(candidates.length,2);
+  const pair=ownPhasePair(fs,candidates,0,1,"trophy",config);
+  assert.ok(pair,"two supported trophy frames");
+  assert.notEqual(pair.current.timestampMs,pair.reference.timestampMs);
+  assert.equal(ownPhasePair(fs,candidates,0,0,"trophy",config),null);
+  assert.equal(ownPhasePair(fs,candidates,0,1,"trophy",{...config,measuredAlignment:false}),null);
+  assert.equal(ownPhasePair(fs,candidates,0,1,"trophy",{...config,fixedViewConfirmed:false}),null);
+  assert.equal(ownPhasePair(fs,candidates,0,1,"trophy",{...config,tripodPosition:"unknown"}),null);
+  assert.equal(ownPhasePair(fixtures,detectServeCandidates(fixtures,config),0,1,"trophy",config),null);
 });

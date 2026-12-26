@@ -79,6 +79,6 @@ export function initProgressCoaching({ openMoment } = {}) {
       if (request === token) source.textContent = "Recordings could not be read. Reopen Progress to try again.";
     }
   }
-  return { render, stop, compareRecording: id => historical.requestClip(id) };
+  return { render, stop, compareRecording: (id, priorId) => historical.requestClip(id, priorId) };
 }
 

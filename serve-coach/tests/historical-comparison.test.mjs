@@ -116,5 +116,5 @@ test("Progress mounts an open section, refreshes with saved sessions, and releas
   assert.match(coaching,/initHistoricalComparison\(host,/);
   assert.match(coaching,/historical.render\(sessions\)/);
   assert.match(coaching,/function stop\(\)\s*\{[^}]*historical.clear\(\)/);
-  assert.match(coaching,/compareRecording: id => historical.requestClip\(id\)/);
+  assert.match(coaching,/compareRecording: \(id, priorId\) => historical.requestClip\(id, priorId\)/);
 });

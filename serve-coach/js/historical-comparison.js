@@ -157,7 +157,7 @@ export function initHistoricalComparison(host, { openClip } = {}) {
   host.before(panel);
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = new URL("../historical-comparison.css?v=1.8.0", import.meta.url).href;
+  link.href = new URL("../historical-comparison.css?v=1.8.1", import.meta.url).href;
   document.head.append(link);
   const q = (s) => panel.querySelector(s);
   const pair = q(".historical-pair"), tools = q("[data-pair-tools]"), status = q("[data-status]"),
@@ -496,8 +496,8 @@ export function initHistoricalComparison(host, { openClip } = {}) {
     };
     requestAnimationFrame(tick);
   });
-  function requestClip(id) {
-    preferred = [id, null];
+  function requestClip(id, priorId = null) {
+    preferred = [id, priorId];
     focusPending = true;
   }
   async function render(sessions) {
