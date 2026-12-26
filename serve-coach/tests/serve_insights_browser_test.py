@@ -36,7 +36,8 @@ try:
           const blob=new Blob(chunks,{type:'video/webm'});
           const shapes={bent:[[0,0],[100,0],[100,-100]],near:[[0,0],[60,-80],[40,-178]],peak:[[0,0],[0,-100],[0,-200]],down:[[0,0],[40,90],[80,175]]};
           const motion=(start,pre=3)=>['bent','bent',...Array(pre).fill('near'),'peak','near','down','down'].map((phase,i)=>{
-            const kp=Array(51).fill(0);shapes[phase].forEach(([x,y],j)=>kp.splice([6,8,10][j]*3,3,(500+x)/1000,(300+y)/700,.9));return {t:start+i*80,kp};
+            const kp=Array(51).fill(0);shapes[phase].forEach(([x,y],j)=>kp.splice([6,8,10][j]*3,3,(500+x)/1000,(300+y)/700,.9));
+            [[0,.5,.23],[5,.4,300/700],[7,.4,200/700],[9,.4,100/700],[11,.4,.7],[12,.5,.7]].forEach(([j,x,y])=>kp.splice(j*3,3,x,y,.9));return {t:start+i*80,kp};
           });
           const add=async(createdAt,frames,sync)=>{
             const clip=await s.createClip(ses.id,{createdAt,dominantHand:'right',camera:{facing:'environment'},
@@ -65,6 +66,13 @@ try:
         review.get_by_role("button",name="Out or net",exact=True).click()
         review.get_by_text("Outcome saved on this device.",exact=True).wait_for()
         assert "1/2 in" in review.locator(".srv-outcomes").inner_text()
+        comparison=review.locator(".srv-own-comparison")
+        comparison.locator("summary").click()
+        assert not comparison.locator("canvas").is_visible()
+        comparison.get_by_role("checkbox",name="Camera stayed fixed; same court side").check()
+        comparison.locator("canvas").wait_for(state="visible")
+        assert comparison.get_by_text("Solid: You · Dashed: Reference",exact=True).is_visible()
+        assert comparison.get_by_text("Pro reference unavailable until verified.",exact=True).is_visible()
         page.goto(url+"#progress");page.wait_for_function("() => document.querySelectorAll('.lib-clip').length === 3")
         page.locator(".lib-clip").filter(has_text="Clip 2").click()
         review.get_by_text("1/2 in · player-marked · 1 unknown",exact=True).wait_for()

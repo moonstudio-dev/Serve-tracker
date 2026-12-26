@@ -671,7 +671,7 @@ export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
     if (token !== openToken) return;
     paintSpeed();
     serveReview.render(frames, {
-      clipId: clip.id, outcomes: clip.reviewOutcomes,
+      clipId: clip.id, outcomes: clip.reviewOutcomes, tripodPosition: clip.tripodPosition,
       width: video.videoWidth,
       height: video.videoHeight,
       // The review does not use today’s profile preference for legacy recordings.

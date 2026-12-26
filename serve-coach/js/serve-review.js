@@ -5,6 +5,8 @@
 import { detectServeCandidates } from "./serve-segmentation.js";
 import { reviewCandidate } from "./evidence-review.js";
 import { candidatePhaseMetrics } from "./serve-insights.js";
+import { clearPoint } from "./serve-phases.js";
+import { SKELETON_EDGES } from "./overlay.js";
 
 const OUTCOMES = {target: ["●", "Target", "Target hit (in)"], in: ["✓", "In", "In, off target"], out: ["×", "Out", "Out or net"], unknown: ["?", "Unknown", "Not marked"], retry: ["↺", "Retry", "Toss retry, not a completed serve"]};
 export function candidateOutcomeKey(candidate, frames) {
@@ -26,6 +28,44 @@ const el = (tag, className, text) => {
   if (text != null) node.textContent = text;
   return node;
 };
+
+/** Exact same-recording image-plane phase frames, without rotation, scaling, score or inference. */
+export function ownPhasePair(frames, candidates, current, reference, phase, options) {
+  if (!options?.measuredAlignment || !["side","behind"].includes(options.tripodPosition)
+      || !options.fixedViewConfirmed || !["toss","trophy","finish"].includes(phase)
+      || !(options.width > 0 && options.height > 0)
+      || !candidates[current] || !candidates[reference] || current === reference) return null;
+  const getFrame = (index) => {
+    const phaseMetric = candidatePhaseMetrics(frames, candidates[index], options,
+      (candidates[index-1]?.endFrameIndex ?? -1)+1).find(p => p.key === phase);
+    if (!Number.isFinite(phaseMetric?.timestampMs)) return null;
+    const frame = frames.find(f => Math.abs(f.t - options.offsetMs - phaseMetric.timestampMs) < 0.001);
+    const arm = phase === "toss" ? (options.arm === "right" ? [5,7,9] : [6,8,10]) : (options.arm === "right" ? [6,8,10] : [5,7,9]);
+    if (![5,6,11,12,...arm].every(j => clearPoint(frame,j))) return null;
+    return {frame, timestampMs: phaseMetric.timestampMs};
+  };
+  const currentFrame=getFrame(current), referenceFrame=getFrame(reference);
+  if (!currentFrame || !referenceFrame) return null;
+  return {current:currentFrame,reference:referenceFrame};
+}
+
+function paintOwnPair(canvas, pair, options) {
+  const ctx=canvas.getContext?.("2d");
+  if (!ctx) return false;
+  canvas.width=480; canvas.height=Math.max(1,Math.round(480*options.height/options.width));
+  ctx.fillStyle="#152032";ctx.fillRect(0,0,canvas.width,canvas.height);
+  const draw=(frame,color,dashed) => {
+    ctx.strokeStyle=color;ctx.lineWidth=3;ctx.setLineDash(dashed?[8,5]:[]);ctx.beginPath();
+    for (const [a,b] of SKELETON_EDGES) {
+      if (!clearPoint(frame,a)||!clearPoint(frame,b)) continue;
+      ctx.moveTo(frame.kp[a*3]*canvas.width,frame.kp[a*3+1]*canvas.height);
+      ctx.lineTo(frame.kp[b*3]*canvas.width,frame.kp[b*3+1]*canvas.height);
+    }
+    ctx.stroke();ctx.setLineDash([]);
+  };
+  draw(pair.reference.frame,"#66d9ff",true);draw(pair.current.frame,"#a7f36f",false);
+  return true;
+}
 
 export function formatReviewTime(ms) {
   if (!Number.isFinite(ms)) return "–";
@@ -68,7 +108,7 @@ export function initServeReview({ before, onJump, onMark }) {
   stylesheet.href = new URL("../serve-review.css?v=1.8.1", import.meta.url).href;
   document.head.append(stylesheet);
 
-  let frames = [], candidates = [], options = {}, generation = 0, candidateButtons = [], trackSegments = [], marks = {}, selected = 0, saveQueue = Promise.resolve();
+  let frames = [], candidates = [], options = {}, generation = 0, candidateButtons = [], trackSegments = [], marks = {}, selected = 0, saveQueue = Promise.resolve(), referenceIndex = -1, selectedPhase = "trophy", fixedViewConfirmed = false;
 
   function clear() {
     frames = [];
@@ -80,7 +120,7 @@ export function initServeReview({ before, onJump, onMark }) {
     status.textContent = "";
     results.textContent = "";
     saveStatus.textContent = "";
-    marks = {}; selected = 0;
+    marks = {}; selected = 0; referenceIndex = -1; selectedPhase = "trophy"; fixedViewConfirmed = false;
     timeline.replaceChildren();
     track.replaceChildren();
     detail.replaceChildren();
@@ -160,6 +200,56 @@ export function initServeReview({ before, onJump, onMark }) {
     detail.append(row);
   }
 
+  function addOwnComparison(index) {
+    const panel = el("details", "srv-own-comparison");
+    const currentGeneration = generation;
+    const active = () => generation === currentGeneration && selected === index && !section.hidden;
+    panel.append(el("summary", "", "X-ray: compare my serves"));
+    const candidatesForReference = candidates.map((_,i)=>i).filter(i=>i!==index && ["target","in"].includes(outcomeAt(i)));
+    const status = el("p", "srv-muted");
+    const pro = el("p", "srv-muted", "Pro reference unavailable until verified.");
+    if (!candidatesForReference.length) {
+      panel.append(el("p", "srv-muted", "Mark another supported serve Target or In to use it as a reference."),pro);
+      detail.append(panel); return;
+    }
+    if (!candidatesForReference.includes(referenceIndex)) referenceIndex=candidatesForReference[0];
+    const pick=el("select","srv-reference-select");
+    pick.setAttribute("aria-label","Choose your reference serve");
+    candidatesForReference.forEach(i=>{const option=el("option","",`Serve ${i+1} · ${OUTCOMES[outcomeAt(i)][1]}`);option.value=String(i);pick.append(option);});
+    pick.value=String(referenceIndex);
+    const confirmation=el("label","srv-fixed-view");
+    const checkbox=el("input");checkbox.type="checkbox";checkbox.checked=fixedViewConfirmed;
+    confirmation.append(checkbox,el("span","","Camera stayed fixed; same court side"));
+    const phases=el("div","srv-mark-row");phases.setAttribute("aria-label","Comparison phase");phases.setAttribute("role","group");
+    const canvas=el("canvas","srv-own-canvas");canvas.hidden=true;
+    canvas.setAttribute("role","img");canvas.setAttribute("aria-label","Current serve solid lime, reference serve dashed cyan. Same-camera 2D skeletons.");
+    const legend=el("p","srv-legend","Solid: You · Dashed: Reference");
+    const videoActions=el("div","srv-mark-row");
+    const current=el("button","srv-mark","You: video"),reference=el("button","srv-mark","Reference: video");current.type=reference.type="button";
+    videoActions.append(current,reference);
+    let pair=null;
+    const phaseBtns=[];
+    const refresh=()=>{
+      if (!active()) return;
+      pair=ownPhasePair(frames,candidates,index,referenceIndex,selectedPhase,{...options,fixedViewConfirmed});
+      canvas.hidden=!pair;legend.hidden=!pair;videoActions.hidden=!pair;
+      phaseBtns.forEach(([p,b])=>b.setAttribute("aria-pressed",String(p===selectedPhase)));
+      if (!pair) { status.textContent="Same recorded view, measured video alignment and clear matching phase evidence needed. Video replay remains available.";return; }
+      canvas.hidden=!paintOwnPair(canvas,pair,options);
+      status.textContent=canvas.hidden?"Comparison display unavailable.":"Same camera-plane positions · visual only";
+    };
+    for (const phase of ["toss","trophy","finish"]) {
+      const button=el("button","srv-mark",phase[0].toUpperCase()+phase.slice(1));button.type="button";
+      button.addEventListener("click",()=>{selectedPhase=phase;refresh();});phaseBtns.push([phase,button]);phases.append(button);
+    }
+    pick.addEventListener("change",()=>{referenceIndex=Number(pick.value);refresh();});
+    checkbox.addEventListener("change",()=>{fixedViewConfirmed=checkbox.checked;refresh();});
+    current.addEventListener("click",()=>{if(active()&&pair)onJump(pair.current.timestampMs);});
+    reference.addEventListener("click",()=>{if(active()&&pair)onJump(pair.reference.timestampMs);});
+    panel.append(pick,confirmation,phases,status,canvas,legend,videoActions,pro);
+    detail.append(panel);refresh();
+  }
+
   function select(index) {
     if (!candidates[index]) return;
     selected = index;
@@ -184,6 +274,7 @@ export function initServeReview({ before, onJump, onMark }) {
       phaseJumps.append(jumpButton(phase.label, phase.timestampMs));
     }
     detail.append(phaseJumps);
+    addOwnComparison(index);
 
     let review;
     try {

@@ -119,3 +119,12 @@
 .serve-review .srv-out {color:#bd3434;}
 .serve-review .srv-unknown,.serve-review .srv-retry {color:var(--muted);}
 .serve-review .srv-phase-row .srv-jump {flex:1 1 5.5rem;width:auto;}
+
+.serve-review .srv-own-comparison {display:grid;gap:.55rem;min-width:0;}
+.serve-review .srv-own-comparison summary {cursor:pointer;font-weight:750;padding:.5rem 0;}
+.serve-review .srv-own-comparison > * {margin-block:.35rem;}
+.serve-review .srv-reference-select {width:100%;min-height:44px;border-radius:.5rem;font:inherit;background:var(--surface-2);color:var(--ink);border:1px solid var(--rule);}
+.serve-review .srv-fixed-view {display:flex;align-items:center;gap:.4rem;font-size:.88rem;}
+.serve-review .srv-own-canvas {width:100%;height:auto;max-height:300px;object-fit:contain;border-radius:.6rem;background:#152032;}
+.serve-review .srv-legend {font-size:.85rem;font-weight:650;}
+.serve-review [hidden] {display:none!important;}

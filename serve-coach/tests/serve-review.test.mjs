@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { initServeReview, formatReviewTime } from "../js/serve-review.js";
+import { initServeReview, formatReviewTime, ownPhasePair } from "../js/serve-review.js";
 
 class FakeNode {
   constructor(tagName) {
@@ -175,4 +175,30 @@ test("manual marking is per candidate; unknown and retry are excluded from in de
   assert.match(byClass(section,"srv-outcomes")[0].textContent,/1\/1 in.*1 retries/);
   review.render(fixtures, {...options,clipId:"another"});
   assert.match(byClass(section,"srv-outcomes")[0].textContent,/2 unknown/);
+});
+
+
+test("own X-ray pair requires same recording, fixed viewpoint, measured alignment and supported common phases", async () => {
+  const {detectServeCandidates}=await import("../js/serve-segmentation.js");
+  const withBody = (start) => {
+    const seq=motion(start);
+    const extra={...seq[0],t:start-100,kp:[...seq[0].kp]};
+    return [extra,...seq].map(f=>{
+      const kp=[...f.kp];
+      for (const [j,x,y] of [[0,.5,.23],[5,.4,300/700],[7,.4,200/700],[9,.4,100/700],[11,.4,.7],[12,.5,.7]]) kp.splice(j*3,3,x,y,.9);
+      return {...f,kp};
+    });
+  };
+  const fs=[...withBody(200),...withBody(3000)];
+  const config={...options,measuredAlignment:true,tripodPosition:"side",fixedViewConfirmed:true};
+  const candidates=detectServeCandidates(fs,config);
+  assert.equal(candidates.length,2);
+  const pair=ownPhasePair(fs,candidates,0,1,"trophy",config);
+  assert.ok(pair,"two supported trophy frames");
+  assert.notEqual(pair.current.timestampMs,pair.reference.timestampMs);
+  assert.equal(ownPhasePair(fs,candidates,0,0,"trophy",config),null);
+  assert.equal(ownPhasePair(fs,candidates,0,1,"trophy",{...config,measuredAlignment:false}),null);
+  assert.equal(ownPhasePair(fs,candidates,0,1,"trophy",{...config,fixedViewConfirmed:false}),null);
+  assert.equal(ownPhasePair(fs,candidates,0,1,"trophy",{...config,tripodPosition:"unknown"}),null);
+  assert.equal(ownPhasePair(fixtures,detectServeCandidates(fixtures,config),0,1,"trophy",config),null);
 });
