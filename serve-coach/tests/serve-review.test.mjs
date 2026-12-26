@@ -49,12 +49,12 @@ const all = (node, pred) =>
   [...(pred(node) ? [node] : []), ...node.children.flatMap(child => all(child, pred))];
 const byClass = (node, cls) => all(node, n => n.className.split(/\s+/).includes(cls));
 const byId = (node, id) => all(node, n => n.id === id)[0];
-function setup() {
+function setup(onMark) {
   const head = new FakeNode("head"), parent = new FakeNode("main"), before = new FakeNode("section");
   parent.append(before);
   globalThis.document = { head, createElement: tag => new FakeNode(tag) };
   const jumps = [];
-  const review = initServeReview({ before, onJump: time => jumps.push(time) });
+  const review = initServeReview({ before, onMark, onJump: time => jumps.push(time) });
   return { review, section: byId(parent, "rpServeReview"), jumps, head };
 }
 
@@ -105,7 +105,7 @@ test("renders chronological candidates and video-relative jump actions without i
   assert.equal(choices[1].getAttribute("aria-pressed"), "true");
   assert.match(byId(section, "serveReviewDetail").textContent, /Possible serve 2/);
   byClass(section, "srv-jump")[1].click();
-  assert.deepEqual(jumps, [400, 3200]);
+  assert.deepEqual(jumps, [400, 3200, 3200]);
   assert.match(section.textContent, /Experimental review of tracked 2D movement/);
   assert.doesNotMatch(section.textContent, /serve score|success rate|ideal angle/i);
 });
@@ -155,4 +155,24 @@ test("estimated times display leading zeros and minute rollover", () => {
   assert.equal(formatReviewTime(59996), "1:00.0");
   assert.equal(formatReviewTime(62000), "1:02.0");
   assert.equal(formatReviewTime(NaN), "–");
+});
+
+test("manual marking is per candidate; unknown and retry are excluded from in denominator", async () => {
+  const writes = [];
+  const {review, section} = setup(async (id, marks) => writes.push([id, marks]));
+  review.render(fixtures, {...options, clipId:"local-clip"});
+  assert.match(byClass(section, "srv-outcomes")[0].textContent, /Mark your serve outcomes.*2 unknown/);
+  const mark = (value) => byClass(section, "srv-mark").find(n => n.className.includes("srv-"+value)).click();
+  mark("target");
+  assert.match(byClass(section, "srv-outcomes")[0].textContent, /1\/1 in.*1 unknown/);
+  byClass(section, "srv-candidate")[1].click();
+  mark("retry");
+  assert.match(byClass(section, "srv-outcomes")[0].textContent, /1\/1 in.*1 retries/);
+  await new Promise(resolve => setTimeout(resolve,0));
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1][0], "local-clip");
+  review.render(fixtures, {...options, clipId:"local-clip", outcomes:writes[1][1]});
+  assert.match(byClass(section,"srv-outcomes")[0].textContent,/1\/1 in.*1 retries/);
+  review.render(fixtures, {...options,clipId:"another"});
+  assert.match(byClass(section,"srv-outcomes")[0].textContent,/2 unknown/);
 });

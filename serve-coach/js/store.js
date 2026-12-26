@@ -409,6 +409,23 @@ export async function updateClip(id, changes) {
     };
   });
 }
+/** Save one player-confirmed review label atomically; no video or pose mutation. */
+export async function markReviewOutcome(id, key, value) {
+  if (typeof key !== "string" || key.length > 160 || !/^[0-9]+:(left|right):[0-9.]+:[0-9.]+:[0-9.]+$/.test(key)
+    || !["target", "in", "out", "unknown", "retry"].includes(value)) throw new Error("Invalid review label");
+  let saved = false;
+  await tx("clips", "readwrite", (t) => {
+    const os = t.objectStore("clips");
+    os.get(id).onsuccess = (e) => {
+      const c = e.target.result;
+      if (c && !c.deletedAt) {
+        os.put(clipRecord({...c, reviewOutcomes:{...c.reviewOutcomes, [key]:value}}));
+        saved = true;
+      }
+    };
+  });
+  if (!saved) throw new Error("Recording unavailable");
+}
 export function putChunk(clipId, seq, blob) {
   return tx("chunks", "readwrite", (t) => t.objectStore("chunks").put({ clipId, seq, blob }));
 }

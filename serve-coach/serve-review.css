@@ -107,3 +107,15 @@
 .serve-review .srv-notes summary { cursor: pointer; min-height: 48px; padding-block: .65rem; }
 .serve-review .srv-notes ul { margin: .25rem 0; padding-left: 1.3rem; }
 .serve-review .srv-footnote { padding-top: .75rem; border-top: 1px solid var(--rule); }
+
+.serve-review .srv-outcomes {font-size:1.15rem;font-weight:750;margin:0;}
+.serve-review .srv-outcomes:empty {display:none;}
+.serve-review .srv-mark-row,.serve-review .srv-phase-row {display:flex;gap:.4rem;flex-wrap:wrap;}
+.serve-review .srv-mark {font:inherit;min-height:44px;border:1px solid var(--rule);border-radius:.6rem;padding:.4rem .65rem;background:var(--surface-2);color:var(--ink);cursor:pointer;}
+.serve-review .srv-mark[aria-pressed="true"] {outline:2px solid currentColor;outline-offset:1px;}
+.serve-review .srv-outcome-icon {font-weight:900;font-size:1.2rem;line-height:1;}
+.serve-review .srv-target {color:#138344;}
+.serve-review .srv-in {color:#087cbc;}
+.serve-review .srv-out {color:#bd3434;}
+.serve-review .srv-unknown,.serve-review .srv-retry {color:var(--muted);}
+.serve-review .srv-phase-row .srv-jump {flex:1 1 5.5rem;width:auto;}

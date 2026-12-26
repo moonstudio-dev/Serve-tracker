@@ -4,6 +4,21 @@
  */
 import { detectServeCandidates } from "./serve-segmentation.js";
 import { reviewCandidate } from "./evidence-review.js";
+import { candidatePhaseMetrics } from "./serve-insights.js";
+
+const OUTCOMES = {target: ["●", "Target", "Target hit (in)"], in: ["✓", "In", "In, off target"], out: ["×", "Out", "Out or net"], unknown: ["?", "Unknown", "Not marked"], retry: ["↺", "Retry", "Toss retry, not a completed serve"]};
+export function candidateOutcomeKey(candidate, frames) {
+  const start = frames[candidate.startFrameIndex]?.t, end = frames[candidate.endFrameIndex]?.t, reach = frames[candidate.reachFrameIndex]?.t;
+  return [candidate.version, candidate.arm, start, reach, end].join(":");
+}
+export function summarizeOutcomes(candidates, frames, marks = {}) {
+  const counts = {target:0, in:0, out:0, unknown:0, retry:0};
+  for (const candidate of candidates) {
+    const value = marks[candidateOutcomeKey(candidate, frames)];
+    counts[Object.hasOwn(OUTCOMES, value) ? value : "unknown"]++;
+  }
+  return {...counts, known:counts.target+counts.in+counts.out, landedIn:counts.target+counts.in};
+}
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -20,7 +35,7 @@ export function formatReviewTime(ms) {
   return `${minutes}:${String(seconds).padStart(2, "0")}.${tenths % 10}`;
 }
 
-export function initServeReview({ before, onJump }) {
+export function initServeReview({ before, onJump, onMark }) {
   const section = el("section", "serve-review");
   section.id = "rpServeReview";
   section.setAttribute("aria-labelledby", "serveReviewHeading");
@@ -29,6 +44,10 @@ export function initServeReview({ before, onJump }) {
   const status = el("p", "srv-status");
   status.id = "serveReviewStatus";
   status.setAttribute("role", "status");
+  const results = el("p", "srv-outcomes");
+  results.setAttribute("aria-live", "polite");
+  const saveStatus = el("p", "srv-jump-status");
+  saveStatus.setAttribute("role", "status");
   const track = el("div", "srv-track");
   track.setAttribute("aria-hidden", "true");
   const timeline = el("ol", "srv-timeline");
@@ -42,14 +61,14 @@ export function initServeReview({ before, onJump }) {
     "srv-footnote",
     "Experimental review of tracked 2D movement, not verified serves or ball contact. It does not measure skill, accuracy or serve speed.",
   );
-  section.append(heading, status, track, timeline, detail, jumpStatus, limits);
+  section.append(heading, results, status, track, timeline, detail, jumpStatus, saveStatus, limits);
   before.before(section);
   const stylesheet = el("link");
   stylesheet.rel = "stylesheet";
   stylesheet.href = new URL("../serve-review.css?v=1.8.1", import.meta.url).href;
   document.head.append(stylesheet);
 
-  let frames = [], candidates = [], options = {}, generation = 0, candidateButtons = [], trackSegments = [];
+  let frames = [], candidates = [], options = {}, generation = 0, candidateButtons = [], trackSegments = [], marks = {}, selected = 0, saveQueue = Promise.resolve();
 
   function clear() {
     frames = [];
@@ -59,6 +78,9 @@ export function initServeReview({ before, onJump }) {
     candidateButtons = [];
     trackSegments = [];
     status.textContent = "";
+    results.textContent = "";
+    saveStatus.textContent = "";
+    marks = {}; selected = 0;
     timeline.replaceChildren();
     track.replaceChildren();
     detail.replaceChildren();
@@ -94,14 +116,60 @@ export function initServeReview({ before, onJump }) {
     detail.append(notes);
   }
 
+  function outcomeAt(index) {
+    const value = marks[candidateOutcomeKey(candidates[index], frames)];
+    return Object.hasOwn(OUTCOMES, value) ? value : "unknown";
+  }
+
+  function paintOutcomes() {
+    const count = summarizeOutcomes(candidates, frames, marks);
+    results.textContent = count.known ? `${count.landedIn}/${count.known} in · player-marked` : "Mark your serve outcomes";
+    if (count.unknown) results.textContent += ` · ${count.unknown} unknown`;
+    if (count.retry) results.textContent += ` · ${count.retry} retries`;
+    candidateButtons.forEach((button, i) => {
+      const outcome = outcomeAt(i), [icon, , description] = OUTCOMES[outcome];
+      const candidate = candidates[i];
+      button.replaceChildren(el("span", `srv-outcome-icon srv-${outcome}`, icon), el("span", "", `Possible serve ${i + 1}`), el("span", "srv-time", `${formatReviewTime(candidate.startTimestampMs)} – ${formatReviewTime(candidate.endTimestampMs)}`));
+      button.setAttribute("aria-label", `Possible serve ${i+1}: ${description}, open replay`);
+    });
+  }
+
+  function addOutcomeControls(index) {
+    const row = el("div", "srv-mark-row");
+    row.setAttribute("role", "group"); row.setAttribute("aria-label", "Mark this moment");
+    for (const [value, [icon, label, description]] of Object.entries(OUTCOMES)) {
+      const button = el("button", `srv-mark srv-${value}`, icon + " " + label); button.type = "button";
+      button.setAttribute("aria-label", description); button.setAttribute("aria-pressed", String(outcomeAt(index) === value));
+      const currentGeneration = generation;
+      button.addEventListener("click", () => {
+        if (generation !== currentGeneration || !onMark) return;
+        const key = candidateOutcomeKey(candidates[index], frames);
+        marks = {...marks, [key]: value};
+        const snapshot = {...marks}, clipId = options.clipId;
+        paintOutcomes(); select(selected);
+        saveStatus.textContent = "Saving outcome…";
+        saveQueue = saveQueue.catch(() => {}).then(() => onMark(clipId, snapshot, key, value)).then(() => {
+          if (generation === currentGeneration) saveStatus.textContent = "Outcome saved on this device.";
+        }).catch(() => {
+          if (generation === currentGeneration) saveStatus.textContent = "Outcome could not be saved. Mark again to retry.";
+        });
+      });
+      button.disabled = !onMark;
+      row.append(button);
+    }
+    detail.append(row);
+  }
+
   function select(index) {
     if (!candidates[index]) return;
+    selected = index;
     candidateButtons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
     trackSegments.forEach((segment, i) => segment.classList.toggle("is-selected", i === index));
     const candidate = candidates[index];
     detail.replaceChildren();
     jumpStatus.textContent = "";
     detail.append(el("h3", "srv-subheading", `Possible serve ${index + 1}`));
+    addOutcomeControls(index);
     const jumps = el("div", "srv-jumps");
     jumps.setAttribute("role", "group");
     jumps.setAttribute("aria-label", `Possible serve ${index + 1} moments`);
@@ -111,6 +179,11 @@ export function initServeReview({ before, onJump }) {
       jumpButton("Pattern end", candidate.endTimestampMs),
     );
     detail.append(jumps);
+    const phaseJumps = el("div", "srv-phase-row");
+    for (const phase of candidatePhaseMetrics(frames, candidate, options, (candidates[index-1]?.endFrameIndex ?? -1) + 1)) {
+      phaseJumps.append(jumpButton(phase.label, phase.timestampMs));
+    }
+    detail.append(phaseJumps);
 
     let review;
     try {
@@ -151,6 +224,7 @@ export function initServeReview({ before, onJump }) {
     section.hidden = false;
     frames = Array.isArray(samples) ? samples : [];
     options = context;
+    marks = context.outcomes && typeof context.outcomes === "object" ? {...context.outcomes} : {};
     if (!frames.length) {
       status.textContent = "Movement data is unavailable for this video. You can still review it manually.";
       return;
@@ -202,12 +276,13 @@ export function initServeReview({ before, onJump }) {
       );
       const currentGeneration = generation;
       button.addEventListener("click", () => {
-        if (currentGeneration === generation && !section.hidden) select(index);
+        if (currentGeneration === generation && !section.hidden) { select(index); onJump(candidate.reachTimestampMs); }
       });
       candidateButtons.push(button);
       item.append(button);
       timeline.append(item);
     });
+    paintOutcomes();
     select(0);
   }
 

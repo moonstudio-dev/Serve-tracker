@@ -103,6 +103,11 @@ export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
   $("rpInfo").before(movement);
   const serveReview = initServeReview({
     before: movement,
+    onMark: async (clipId, outcomes, key, value) => {
+      if (!clipId) throw new Error("No clip");
+      await store.markReviewOutcome(clipId, key, value);
+      if (clip?.id === clipId) clip = {...clip, reviewOutcomes: {...clip.reviewOutcomes, [key]:value}};
+    },
     onJump: (videoMs) => {
       jumpTo(videoMs + offsetMs);
       $("rpBox").scrollIntoView({ block: "nearest" });
@@ -113,7 +118,7 @@ export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
   personalStyle.hidden = true;
   const personalHeading = document.createElement("h2");
   personalHeading.className = "sec-h";
-  personalHeading.textContent = "Serve Insights";
+  personalHeading.textContent = "Serve Insights (recording overview)";
   const styleBody = document.createElement("div");
   styleBody.className = "style-profile";
   const ownCompare = document.createElement("button");
@@ -126,7 +131,7 @@ export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
   proCompare.type = "button"; proCompare.className = "btn btn-quiet"; proCompare.textContent = "Optional: compare with a reference video";
   proCompare.addEventListener("click", () => { if (clip?.id) onProCompare?.(clip.id); });
   personalStyle.append(personalHeading, styleBody, earlierBody, ownCompare, proCompare);
-  $("rpServeReview").before(personalStyle);
+  $("rpServeReview").after(personalStyle);
   let analysis = null,
     anglesOn = false,
     trailOn = false,
@@ -666,6 +671,7 @@ export function initReplay({ onDeleted, onCompare, onProCompare } = {}) {
     if (token !== openToken) return;
     paintSpeed();
     serveReview.render(frames, {
+      clipId: clip.id, outcomes: clip.reviewOutcomes,
       width: video.videoWidth,
       height: video.videoHeight,
       // The review does not use today’s profile preference for legacy recordings.
