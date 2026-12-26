@@ -138,14 +138,35 @@ try:
           const s = await import('./js/store.js');
           const ps = new PracticeSession(); ps.use(await s.getActiveSession());
           const v = document.getElementById('recVideo');
-          const p1 = ps.startClip(v.srcObject, {side:'ad', tripodPosition:'behind', camera:{}, width:v.videoWidth, height:v.videoHeight, tracking:false});
-          await new Promise(r=>setTimeout(r,30));
-          const st = ps.state; const stopRes = await ps.stopClip('test'); const res = await p1;
-          const left = (await s.getSessionClips(ps.session.id)).filter(c=>c.side==='ad');
-          const locks = navigator.locks ? (await navigator.locks.query()).held.map(l=>l.name) : [];
-          return {stateDuring: st, stopRes, res, after: ps.state, leftover: left.length, locks};
+          // A fixed sleep can land after startup, especially on fast runners.
+          // Hold the real onstart event while the provisional clip exists, then
+          // cancel while the session is demonstrably still in the starting state.
+          const originalStart = MediaRecorder.prototype.start;
+          let releaseStart, onStartHeld;
+          const held = new Promise(resolve => { onStartHeld = resolve; });
+          MediaRecorder.prototype.start = function(...args) {
+            const handler = this.onstart;
+            this.onstart = event => {
+              releaseStart = () => handler.call(this, event);
+              onStartHeld();
+            };
+            return originalStart.apply(this,args);
+          };
+          try {
+            const p1 = ps.startClip(v.srcObject, {side:'ad', tripodPosition:'behind', camera:{}, width:v.videoWidth, height:v.videoHeight, tracking:false});
+            await Promise.race([held, p1.then(() => { throw new Error('start event was not held'); })]);
+            const st = ps.state;
+            const provisional = !!ps.clip && !!(await s.getClip(ps.clip.id));
+            const stopping = ps.stopClip('test'); releaseStart();
+            const stopRes = await stopping; const res = await p1;
+            const left = (await s.getSessionClips(ps.session.id)).filter(c=>c.side==='ad');
+            const locks = navigator.locks ? (await navigator.locks.query()).held.map(l=>l.name) : [];
+            return {stateDuring: st, provisional, stopRes, res, after: ps.state, leftover: left.length, locks};
+          } finally {
+            MediaRecorder.prototype.start = originalStart;
+          }
         }""")
-        check("stop during start cancels cleanly", r["after"] == "idle" and r["leftover"] == 0 and r["res"].get("cancelled") and not r["locks"], json.dumps(r))
+        check("stop during start cancels cleanly", r["stateDuring"] == "starting" and r["provisional"] and r["after"] == "idle" and r["leftover"] == 0 and r["res"].get("cancelled") and not r["locks"], json.dumps(r))
 
         # 5. Web Lock guard: a clip recording in this tab survives recovery; discard removes it
         r = page.evaluate("""async () => {
